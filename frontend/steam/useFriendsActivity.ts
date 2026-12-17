@@ -99,6 +99,7 @@ export function useFriendsActivity({
   const [initialLoading, setInitialLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [cachedDayCount, setCachedDayCount] = useState(0);
+  const [storeAvailable, setStoreAvailable] = useState(true);
 
   const tokenRef = useRef(0);
   const categoryRef = useRef<FriendActivityCategory>(defaultCategory);
@@ -123,6 +124,7 @@ export function useFriendsActivity({
     setInitialLoading(false);
     setLoading(false);
     setCachedDayCount(0);
+    setStoreAvailable(true);
     exhaustedRef.current = false;
     loadingRef.current = false;
     initialLoadingRef.current = false;
@@ -177,7 +179,7 @@ export function useFriendsActivity({
         nextSummary.setDaysToDisplay &&
         meta.cachedDayCount > 0 &&
         nextSummary.nDaysToDisplay !== null &&
-        nextSummary.nDaysToDisplay !== meta.cachedDayCount
+        nextSummary.nDaysToDisplay < meta.cachedDayCount
       ) {
         nextSummary.setDaysToDisplay(meta.cachedDayCount);
       }
@@ -185,10 +187,12 @@ export function useFriendsActivity({
       setSummary((prev) => (areFriendsSummariesEqual(prev, nextSummary) ? prev : nextSummary));
       setHasMore(meta.hasMoreHistory);
       setCachedDayCount(meta.cachedDayCount);
+      setStoreAvailable(meta.storeAvailable);
       onShowNativeActivityChange(
         shouldRevealNativeFriendsFeed({
           showingFriends: showingFriendsRef.current,
           initialLoading: initialLoadingRef.current,
+          storeAvailable: meta.storeAvailable,
           cachedDayCount: meta.cachedDayCount,
           filterMatched: nextSummary.filterMatched,
         })
@@ -405,6 +409,7 @@ export function useFriendsActivity({
         shouldRevealNativeFriendsFeed({
           showingFriends: true,
           initialLoading: initialLoadingRef.current,
+          storeAvailable: meta.storeAvailable,
           cachedDayCount: meta.cachedDayCount,
           filterMatched: nextSummary.filterMatched,
         })
@@ -479,8 +484,10 @@ export function useFriendsActivity({
 
             meta = getNativeFriendsMeta(appid, ownerDoc);
             if (didHistoryStall(before, meta)) {
-              exhaustedRef.current = true;
-              setExhausted(true);
+              if (!meta.hasMoreHistory) {
+                exhaustedRef.current = true;
+                setExhausted(true);
+              }
               hydratedAppRef.current = appid;
               break;
             }
@@ -613,7 +620,10 @@ export function useFriendsActivity({
 
   const canLoadMore = hasMore && !exhausted;
   const filterDegraded =
-    !initialLoading && !loading && cachedDayCount > 0 && !summary.filterMatched;
+    !initialLoading &&
+    !loading &&
+    !summary.filterMatched &&
+    (!storeAvailable || cachedDayCount > 0);
   const showEmptyBox =
     !initialLoading &&
     !loading &&

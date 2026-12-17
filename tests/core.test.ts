@@ -34,6 +34,7 @@ import {
 import {
   classifyFriendEvent,
   evaluateFriendsInitialLoad,
+  findDaysDisplayControllerFromAncestors,
   FRIEND_ACTIVITY_CATEGORIES,
   isFriendHistoryPastAgeLimit,
   MAX_FRIENDS_AUTO_AGE_SECONDS,
@@ -576,11 +577,12 @@ describe("friends activity classification & localization", () => {
     expect(resolveCurrentFiber(staleChild)).toBe(staleChild);
   });
 
-  test("shouldRevealNativeFriendsFeed fails closed when Steam activity exists but Fiber filter did not match", () => {
+  test("shouldRevealNativeFriendsFeed fails closed when activity exists or store is unreadable and Fiber filter did not match", () => {
     expect(
       shouldRevealNativeFriendsFeed({
         showingFriends: false,
         initialLoading: false,
+        storeAvailable: true,
         cachedDayCount: 5,
         filterMatched: true,
       })
@@ -590,6 +592,7 @@ describe("friends activity classification & localization", () => {
       shouldRevealNativeFriendsFeed({
         showingFriends: true,
         initialLoading: true,
+        storeAvailable: true,
         cachedDayCount: 5,
         filterMatched: true,
       })
@@ -600,30 +603,74 @@ describe("friends activity classification & localization", () => {
       shouldRevealNativeFriendsFeed({
         showingFriends: true,
         initialLoading: false,
+        storeAvailable: true,
         cachedDayCount: 5,
         filterMatched: false,
       })
     ).toBe(false);
 
-    // Normal matched case -> reveal filtered Friends feed.
+    // Fail-closed: Steam store is unreadable (storeAvailable=false) and Fiber did not match -> keep hidden.
     expect(
       shouldRevealNativeFriendsFeed({
         showingFriends: true,
         initialLoading: false,
+        storeAvailable: false,
+        cachedDayCount: 0,
+        filterMatched: false,
+      })
+    ).toBe(false);
+
+    // Normal matched case (even if storeAvailable is false, DOM Fiber filter succeeded) -> reveal.
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        storeAvailable: true,
         cachedDayCount: 5,
         filterMatched: true,
       })
     ).toBe(true);
-
-    // Truly empty game with zero cached days -> safe to reveal Steam's empty state / status composer.
     expect(
       shouldRevealNativeFriendsFeed({
         showingFriends: true,
         initialLoading: false,
+        storeAvailable: false,
+        cachedDayCount: 0,
+        filterMatched: true,
+      })
+    ).toBe(true);
+
+    // Truly empty game where readable Steam store confirms zero cached days -> safe to reveal.
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        storeAvailable: true,
         cachedDayCount: 0,
         filterMatched: false,
       })
     ).toBe(true);
+  });
+
+  test("findDaysDisplayControllerFromAncestors locates Steam YG nDaysToDisplay above activityEl", () => {
+    let updatedDays = 0;
+    const setDays = (days: number) => {
+      updatedDays = days;
+    };
+    const ygFiber: ReactFiberNode = {
+      return: null,
+      memoizedProps: { nDaysToDisplay: 5, setDaysToDisplay: setDays },
+    };
+    const yuFiber: ReactFiberNode = { return: ygFiber, memoizedProps: {} };
+    const activityElFiber: ReactFiberNode = { return: yuFiber, memoizedProps: {} };
+
+    const found = findDaysDisplayControllerFromAncestors(activityElFiber);
+    expect(found).not.toBeNull();
+    expect(found!.nDaysToDisplay).toBe(5);
+    found!.setDaysToDisplay(24);
+    expect(updatedDays).toBe(24);
+
+    expect(findDaysDisplayControllerFromAncestors({ return: null, memoizedProps: {} })).toBeNull();
   });
 
   test("sanitizeSettings upgrades v1.0 settings and rejects invalid defaultFriendsCategory", () => {

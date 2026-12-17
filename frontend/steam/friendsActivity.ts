@@ -131,21 +131,23 @@ export function createEmptyFriendsSummary(): FriendsFilterSummary {
 export interface FriendsRevealInput {
   showingFriends: boolean;
   initialLoading: boolean;
+  storeAvailable: boolean;
   cachedDayCount: number;
   filterMatched: boolean;
 }
 
 /**
  * Fail-closed gate for revealing Steam's native activity container in the Friends tab.
- * If Steam's store has activity days (`cachedDayCount > 0`) but our Fiber filter failed
- * to match any day group or event card, keep the native container hidden so unfiltered
- * official announcements or potentially spoilery friend activity are never exposed.
+ * When our Fiber filter fails to match any day group or event card, only reveal the native
+ * container if Steam's store is readable AND confirms zero activity days (`cachedDayCount === 0`).
+ * Both `cachedDayCount > 0` and an unreadable store (`storeAvailable === false`) stay hidden so
+ * unfiltered announcements or potential spoilers are never exposed.
  */
 export function shouldRevealNativeFriendsFeed(input: FriendsRevealInput): boolean {
   if (!input.showingFriends || input.initialLoading) {
     return false;
   }
-  if (input.cachedDayCount > 0 && !input.filterMatched) {
+  if (!input.filterMatched && (!input.storeAvailable || input.cachedDayCount > 0)) {
     return false;
   }
   return true;
@@ -447,6 +449,40 @@ export function clearFriendsActivityFilters(activityEl: HTMLElement | null): voi
   }
 }
 
+export interface DaysDisplayController {
+  nDaysToDisplay: number;
+  setDaysToDisplay: (days: number) => void;
+}
+
+/**
+ * Locates Steam's `YG` component props (`nDaysToDisplay` / `setDaysToDisplay`),
+ * which wrap the native `activity` section container as an ancestor fiber (`YG -> YU -> activityEl`).
+ */
+export function findDaysDisplayControllerFromAncestors(
+  rootFiber: ReactFiberNode | null,
+  maxSteps = 16
+): DaysDisplayController | null {
+  let curr = rootFiber;
+  let steps = 0;
+  while (curr && steps < maxSteps) {
+    const props = curr.memoizedProps;
+    if (
+      props &&
+      typeof props === "object" &&
+      typeof props.nDaysToDisplay === "number" &&
+      typeof props.setDaysToDisplay === "function"
+    ) {
+      return {
+        nDaysToDisplay: props.nDaysToDisplay,
+        setDaysToDisplay: props.setDaysToDisplay as (days: number) => void,
+      };
+    }
+    curr = curr.return ?? null;
+    steps += 1;
+  }
+  return null;
+}
+
 /**
  * Walks Steam's native AppDetails `activity` React Fiber subtree (zero CSS-hash dependency):
  * - Hides the duplicate native "ACTIVITY" section header, "View Latest News" banner,
@@ -472,8 +508,10 @@ export function applyFriendsActivityFilter(
     return emptySummary;
   }
 
-  let nDaysToDisplay: number | null = null;
-  let setDaysToDisplay: ((days: number) => void) | null = null;
+  const ancestorController = findDaysDisplayControllerFromAncestors(rootFiber);
+  let nDaysToDisplay: number | null = ancestorController?.nDaysToDisplay ?? null;
+  let setDaysToDisplay: ((days: number) => void) | null =
+    ancestorController?.setDaysToDisplay ?? null;
   let hiddenOfficialCount = 0;
 
   const dayEls: HTMLElement[] = [];
