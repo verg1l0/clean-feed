@@ -1,4 +1,16 @@
-import { DEFAULT_SETTINGS, type PluginSettings } from "./types";
+import {
+  DEFAULT_SETTINGS,
+  type FriendActivityCategory,
+  type PluginSettings,
+} from "./types";
+
+const VALID_FRIEND_CATEGORIES = new Set<FriendActivityCategory>([
+  "games_cards",
+  "achievements",
+  "media",
+  "reviews_status",
+  "all",
+]);
 
 const STORAGE_KEY = "clean-feed.settings.v1";
 
@@ -8,7 +20,7 @@ const listeners = new Set<SettingsListener>();
 
 let currentSettings: PluginSettings = loadInitialSettings();
 
-function sanitizeSettings(raw: unknown): PluginSettings {
+export function sanitizeSettings(raw: unknown): PluginSettings {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_SETTINGS };
   }
@@ -19,6 +31,15 @@ function sanitizeSettings(raw: unknown): PluginSettings {
       typeof obj.hideFeaturedTile === "boolean"
         ? obj.hideFeaturedTile
         : DEFAULT_SETTINGS.hideFeaturedTile,
+    showFriendsTab:
+      typeof obj.showFriendsTab === "boolean"
+        ? obj.showFriendsTab
+        : DEFAULT_SETTINGS.showFriendsTab,
+    defaultFriendsCategory:
+      typeof obj.defaultFriendsCategory === "string" &&
+      VALID_FRIEND_CATEGORIES.has(obj.defaultFriendsCategory as FriendActivityCategory)
+        ? (obj.defaultFriendsCategory as FriendActivityCategory)
+        : DEFAULT_SETTINGS.defaultFriendsCategory,
     autoConvertChinese:
       typeof obj.autoConvertChinese === "boolean"
         ? obj.autoConvertChinese

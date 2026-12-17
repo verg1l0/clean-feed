@@ -3,7 +3,8 @@ import { getMessages, resolveUILocale } from "../i18n";
 import { getSettings, subscribeSettings, updateSettings } from "../settings";
 import { getSteamLanguage } from "../steam/context";
 import { clearAllFeedCache } from "../steam/eventsApi";
-import type { DetailOpenMode, PluginSettings } from "../types";
+import { FRIEND_ACTIVITY_CATEGORIES } from "../steam/friendsActivity";
+import type { DetailOpenMode, FriendActivityCategory, PluginSettings } from "../types";
 
 export function PluginSettingsPanel(): React.ReactElement {
   const steamLanguage = useMemo(() => getSteamLanguage(), []);
@@ -78,6 +79,42 @@ export function PluginSettingsPanel(): React.ReactElement {
           style={{ width: "18px", height: "18px", marginTop: "2px", cursor: "pointer" }}
         />
       </label>
+
+      <label style={{ ...rowStyle, cursor: "pointer" }}>
+        <div>
+          <div style={titleStyle}>{messages.settingsShowFriendsTabLabel}</div>
+          <div style={descStyle}>{messages.settingsShowFriendsTabDesc}</div>
+        </div>
+        <input
+          type="checkbox"
+          checked={settings.showFriendsTab}
+          onChange={(e) => updateSettings({ showFriendsTab: e.target.checked })}
+          style={{ width: "18px", height: "18px", marginTop: "2px", cursor: "pointer" }}
+        />
+      </label>
+
+      {settings.showFriendsTab && (
+        <div style={{ padding: "12px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}>
+          <div style={titleStyle}>{messages.settingsDefaultFriendsCategoryLabel}</div>
+          <div style={descStyle}>{messages.settingsDefaultFriendsCategoryDesc}</div>
+          <select
+            style={selectStyle}
+            value={settings.defaultFriendsCategory}
+            onChange={(e) =>
+              updateSettings({
+                defaultFriendsCategory: e.target.value as FriendActivityCategory,
+              })
+            }
+          >
+            {FRIEND_ACTIVITY_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {messages.friendsCategories[category]}
+                {category === "games_cards" ? messages.settingsDefaultFriendsRecommendedSuffix : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {isChineseLocale && (
         <label style={{ ...rowStyle, cursor: "pointer" }}>

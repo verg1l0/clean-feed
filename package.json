@@ -1,7 +1,7 @@
 {
   "name": "clean-feed",
-  "version": "1.0.0",
-  "description": "Replace Steam Library's mixed friend activity feed with a clean, searchable, filterable official-only updates feed.",
+  "version": "1.1.0",
+  "description": "Split Steam Library's mixed activity feed into a searchable, filterable Official Activity feed and a spoiler-safe, categorized Friends Activity tab.",
   "private": true,
   "scripts": {
     "build": "starlight pack --release",

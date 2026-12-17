@@ -1,7 +1,10 @@
 const STYLE_ELEMENT_ID = "oac-plugin-styles";
 
 const FEED_CSS = `
-[data-oac-hidden="true"] {
+[data-oac-hidden="true"],
+[data-oac-friends-hidden="true"],
+[data-oac-friends-days-list="true"] > :not([data-oac-friends-visible="true"]),
+[data-oac-friends-cards-list="true"] > :not([data-oac-friends-visible="true"]) {
   display: none !important;
 }
 
@@ -11,6 +14,10 @@ const FEED_CSS = `
   margin-bottom: 24px;
   font-family: "Motiva Sans", "Segoe UI", "Microsoft YaHei", sans-serif;
   color: #dfe3e6;
+}
+
+.oac-mount-host[data-oac-mode="friends"] {
+  margin-bottom: 10px;
 }
 
 .oac-root,
@@ -34,6 +41,63 @@ const FEED_CSS = `
   text-transform: uppercase;
   color: #dfe3e6;
   white-space: nowrap;
+}
+
+.oac-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: rgba(14, 20, 27, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.oac-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #8f98a0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.oac-mode-tab:hover {
+  color: #dfe3e6;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.oac-mode-tab-active {
+  background: rgba(26, 159, 255, 0.24);
+  border-color: rgba(102, 192, 244, 0.52);
+  color: #ffffff;
+}
+
+.oac-mode-tab-active:hover {
+  background: rgba(26, 159, 255, 0.3);
+  color: #ffffff;
+}
+
+.oac-friends-toolbar {
+  margin-bottom: 8px;
+}
+
+.oac-friends-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px 2px;
+  font-size: 12px;
+  color: #66c0f4;
 }
 
 .oac-header-count {

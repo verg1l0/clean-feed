@@ -22,10 +22,13 @@ import {
   loadOlderEvents,
   updateAppFilter,
 } from "../steam/eventsApi";
+import { FRIEND_ACTIVITY_CATEGORIES } from "../steam/friendsActivity";
+import { useFriendsActivity } from "../steam/useFriendsActivity";
 import {
   DEFAULT_FILTER_STATE,
   type EventCategory,
   type FeedFilterState,
+  type FeedTab,
   type OfficialEvent,
   type PluginSettings,
   type TimeRangeFilter,
@@ -36,6 +39,8 @@ import { EventDetailModal } from "./EventDetailModal";
 interface OfficialFeedProps {
   appid: number;
   ownerDoc: Document;
+  nativeActivityEl: HTMLElement | null;
+  onShowNativeActivityChange: (show: boolean) => void;
 }
 
 const CATEGORIES: EventCategory[] = ["all", "major", "update", "news", "event", "promo"];
@@ -58,12 +63,15 @@ function isSentinelNearViewport(sentinel: HTMLElement | null, doc: Document): bo
 export function OfficialFeed({
   appid,
   ownerDoc,
+  nativeActivityEl,
+  onShowNativeActivityChange,
 }: OfficialFeedProps): React.ReactElement {
   const steamLanguage = useMemo(() => getSteamLanguage(), []);
   const messages = useMemo(() => getMessages(steamLanguage), [steamLanguage]);
 
   const [settings, setSettings] = useState<PluginSettings>(() => getSettings());
   const [, setRevision] = useState(0);
+  const [activeTab, setActiveTab] = useState<FeedTab>("official");
   const [modalIndex, setModalIndex] = useState<number | null>(null);
   const [autoLoading, setAutoLoading] = useState(false);
   const [pausedByBudget, setPausedByBudget] = useState(false);
@@ -102,6 +110,7 @@ export function OfficialFeed({
   useEffect(() => {
     let active = true;
     resetAutoLoadState(true);
+    setActiveTab("official");
     setModalIndex(null);
 
     const cache = getOrCreateAppCache(appid);
@@ -121,8 +130,26 @@ export function OfficialFeed({
     };
   }, [appid, resetAutoLoadState, forceUpdate]);
 
+  useEffect(() => {
+    if (!settings.showFriendsTab && activeTab !== "official") {
+      setActiveTab("official");
+    }
+  }, [settings.showFriendsTab, activeTab]);
+
   const cache = getOrCreateAppCache(appid);
   const filter = cache.filter;
+  const effectiveTab: FeedTab = settings.showFriendsTab ? activeTab : "official";
+  const showingFriends = effectiveTab === "friends" && !filter.collapsed;
+
+  const friends = useFriendsActivity({
+    appid,
+    ownerDoc,
+    nativeActivityEl,
+    showingFriends,
+    defaultCategory: settings.defaultFriendsCategory,
+    isOnOfficialTab: effectiveTab === "official",
+    onShowNativeActivityChange,
+  });
 
   const setFilter = useCallback(
     (patch: Partial<FeedFilterState>) => {
@@ -250,7 +277,14 @@ export function OfficialFeed({
   // Single IntersectionObserver watching the always-mounted footer sentinel.
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || filter.collapsed || !cache.hasMore || cache.loading || cache.error) {
+    if (
+      effectiveTab !== "official" ||
+      !sentinel ||
+      filter.collapsed ||
+      !cache.hasMore ||
+      cache.loading ||
+      cache.error
+    ) {
       sentinelVisibleRef.current = false;
       return;
     }
@@ -284,6 +318,7 @@ export function OfficialFeed({
     return () => observer.disconnect();
   }, [
     ownerDoc,
+    effectiveTab,
     filter.collapsed,
     cache.hasMore,
     cache.loading,
@@ -295,7 +330,14 @@ export function OfficialFeed({
 
   // Unified trigger whenever filter/query/category/timeRange or initial fetch completes.
   useEffect(() => {
-    if (filter.collapsed || !cache.hasMore || cache.loading || cache.error || cache.items.length === 0) {
+    if (
+      effectiveTab !== "official" ||
+      filter.collapsed ||
+      !cache.hasMore ||
+      cache.loading ||
+      cache.error ||
+      cache.items.length === 0
+    ) {
       return;
     }
 
@@ -309,6 +351,7 @@ export function OfficialFeed({
     };
   }, [
     appid,
+    effectiveTab,
     filter.collapsed,
     filter.query,
     filter.category,
@@ -339,12 +382,52 @@ export function OfficialFeed({
   return (
     <div className="oac-root">
       <div className="oac-header">
-        <span className="oac-header-title">{messages.sectionTitle}</span>
-        {cache.items.length > 0 && (
+        {settings.showFriendsTab ? (
+          <div className="oac-mode-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "official"}
+              className={`oac-mode-tab${effectiveTab === "official" ? " oac-mode-tab-active" : ""}`}
+              onClick={() => {
+                if (filter.collapsed) {
+                  setFilter({ collapsed: false });
+                }
+                setActiveTab("official");
+              }}
+            >
+              {messages.sectionTitle}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "friends"}
+              className={`oac-mode-tab${effectiveTab === "friends" ? " oac-mode-tab-active" : ""}`}
+              onClick={() => {
+                if (filter.collapsed) {
+                  setFilter({ collapsed: false });
+                }
+                setActiveTab("friends");
+              }}
+            >
+              {messages.friendsTabTitle}
+            </button>
+          </div>
+        ) : (
+          <span className="oac-header-title">{messages.sectionTitle}</span>
+        )}
+        {effectiveTab === "official" && cache.items.length > 0 && (
           <span className="oac-header-count">
             {hasActiveFilters
               ? `${filteredEvents.length} / ${messages.sectionBadge(cache.items.length, cache.hasMore)}`
               : messages.sectionBadge(cache.items.length, cache.hasMore)}
+          </span>
+        )}
+        {effectiveTab === "friends" && !friends.initialLoading && friends.summary.counts.all > 0 && (
+          <span className="oac-header-count">
+            {friends.category !== "all"
+              ? `${friends.summary.visibleCount} / ${messages.sectionBadge(friends.summary.counts.all, friends.canLoadMore)}`
+              : messages.sectionBadge(friends.summary.counts.all, friends.canLoadMore)}
           </span>
         )}
         <div className="oac-header-rule" />
@@ -352,8 +435,8 @@ export function OfficialFeed({
           <button
             type="button"
             className="oac-icon-btn"
-            disabled={cache.loading}
-            onClick={handleRefresh}
+            disabled={effectiveTab === "official" ? cache.loading : friends.loading}
+            onClick={effectiveTab === "official" ? handleRefresh : friends.refresh}
             title={messages.refresh}
           >
             ↻ {messages.refresh}
@@ -368,7 +451,71 @@ export function OfficialFeed({
         </div>
       </div>
 
-      {!filter.collapsed && (
+      {!filter.collapsed && effectiveTab === "friends" && (
+        <>
+          <div className="oac-toolbar oac-friends-toolbar">
+            <div className="oac-pills" role="tablist">
+              {FRIEND_ACTIVITY_CATEGORIES.map((category) => {
+                const active = friends.category === category;
+                const count = friends.summary.counts[category];
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`oac-pill${active ? " oac-pill-active" : ""}`}
+                    onClick={() => friends.setCategory(category)}
+                  >
+                    <span>{messages.friendsCategories[category]}</span>
+                    {!friends.initialLoading && friends.summary.counts.all > 0 && (
+                      <span className="oac-pill-count">{count}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {!friends.initialLoading && friends.loading && friends.summary.visibleCount > 0 && (
+              <div className="oac-friends-status">{messages.friendsLoadingOlder}</div>
+            )}
+          </div>
+
+          {(friends.initialLoading || (friends.loading && friends.summary.visibleCount === 0)) && (
+            <div className="oac-state-box">
+              <div className="oac-loading-inline">
+                {friends.initialLoading
+                  ? messages.friendsLoadingInitial
+                  : messages.friendsLoadingOlder}
+              </div>
+            </div>
+          )}
+
+          {friends.showEmptyBox && (
+            <div className="oac-state-box">
+              <div className="oac-state-title">
+                {friends.category === "games_cards" && friends.summary.counts.all > 0
+                  ? messages.friendsNoGamesCards
+                  : friends.category !== "all" && friends.summary.counts.all > 0
+                    ? messages.friendsNoMatches
+                    : messages.friendsNoEvents}
+              </div>
+              {friends.category !== "all" && friends.summary.counts.all > 0 && (
+                <div className="oac-state-actions">
+                  <button
+                    type="button"
+                    className="oac-btn"
+                    onClick={() => friends.setCategory("all")}
+                  >
+                    {messages.friendsShowAll}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {!filter.collapsed && effectiveTab === "official" && (
         <>
           <div className="oac-toolbar">
             <div className="oac-toolbar-row">

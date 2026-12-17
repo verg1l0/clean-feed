@@ -23,6 +23,21 @@ import {
   matchesSearchQuery,
   matchesTimeRange,
 } from "../frontend/steam/eventsApi";
+import { sanitizeSettings } from "../frontend/settings";
+import {
+  resolveCurrentFiber,
+  type ReactFiberNode,
+} from "../frontend/steam/fiberAnchor";
+import {
+  classifyFriendEvent,
+  evaluateFriendsInitialLoad,
+  FRIEND_ACTIVITY_CATEGORIES,
+  isFriendHistoryPastAgeLimit,
+  MAX_FRIENDS_AUTO_AGE_SECONDS,
+  MAX_FRIENDS_EMPTY_PROBE_FETCHES,
+  MAX_FRIENDS_PROBE_AGE_SECONDS,
+  STEAM_USER_NEWS_TYPE,
+} from "../frontend/steam/friendsActivity";
 import type { OfficialEvent } from "../frontend/types";
 
 describe("event classification & misclassification correction", () => {
@@ -278,5 +293,183 @@ describe("unified auto-load state machine", () => {
       });
       expect(decision).toEqual({ action: "idle", resetCounters: false });
     }
+  });
+});
+
+describe("friends activity classification & localization", () => {
+  test("separates Steam official announcements from friend activity buckets", () => {
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.PostedAnnouncement })).toBe(
+      "official"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.AchievementUnlocked })).toBe(
+      "achievements"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.Screenshot })).toBe("media");
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.Video })).toBe("media");
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.ScreenshotTagged })).toBe(
+      "media"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.RecommendedGame })).toBe(
+      "reviews_status"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.UserStatus })).toBe(
+      "reviews_status"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.ReceivedNewGame })).toBe(
+      "games_cards"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.PlayedGameFirstTime })).toBe(
+      "games_cards"
+    );
+    expect(classifyFriendEvent({ eEventType: STEAM_USER_NEWS_TYPE.AddedGameToWishlist })).toBe(
+      "games_cards"
+    );
+    expect(classifyFriendEvent({ eEventType: 0, bIsGameActivity: true })).toBe("games_cards");
+    expect(classifyFriendEvent({ eEventType: 0, bIsGameActivity: false })).toBeNull();
+    expect(classifyFriendEvent(null)).toBeNull();
+  });
+
+  test("provides localized Friends category labels across zh-CN, zh-TW, and en-US", () => {
+    for (const lang of ["schinese", "tchinese", "english"]) {
+      const msg = getMessages(lang);
+      expect(msg.friendsTabTitle.length).toBeGreaterThan(0);
+      for (const cat of FRIEND_ACTIVITY_CATEGORIES) {
+        expect(msg.friendsCategories[cat].length).toBeGreaterThan(0);
+      }
+    }
+    expect(getMessages("schinese").friendsCategories.all).toBe("全部");
+    expect(getMessages("english").friendsCategories.all).toBe("All");
+    expect(FRIEND_ACTIVITY_CATEGORIES[0]).toBe("games_cards");
+    expect(FRIEND_ACTIVITY_CATEGORIES[FRIEND_ACTIVITY_CATEGORIES.length - 1]).toBe("all");
+  });
+
+  test("Friends initial load opens immediately from preloaded cache and probes once only if empty & recent", () => {
+    const now = 1_766_000_000;
+    const recentOldest = now - 60 * 86400;
+
+    // Instant 0ms open when Steam's preloaded 100-item cache already has friend items.
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: true,
+        storeAvailable: true,
+        cachedFriendCount: 12,
+        fetchesDone: 0,
+        consecutivePureOfficialFetches: 0,
+        oldestActivityTime: recentOldest,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "done", exhausted: false });
+
+    // Probes once if preloaded cache has 0 friend items and timeline is still recent (< 180d).
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: true,
+        storeAvailable: true,
+        cachedFriendCount: 0,
+        fetchesDone: 0,
+        consecutivePureOfficialFetches: 0,
+        oldestActivityTime: recentOldest,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "fetch" });
+
+    // Stops immediately if 0 friend items and already older than 180d.
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: true,
+        storeAvailable: true,
+        cachedFriendCount: 0,
+        fetchesDone: 0,
+        consecutivePureOfficialFetches: 0,
+        oldestActivityTime: now - MAX_FRIENDS_PROBE_AGE_SECONDS - 10,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "done", exhausted: true });
+
+    // Exhausted when Steam reports no more history or crosses 1 year.
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: false,
+        storeAvailable: true,
+        cachedFriendCount: 5,
+        fetchesDone: 0,
+        consecutivePureOfficialFetches: 0,
+        oldestActivityTime: recentOldest,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "done", exhausted: true });
+
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: true,
+        storeAvailable: true,
+        cachedFriendCount: 5,
+        fetchesDone: 0,
+        consecutivePureOfficialFetches: 0,
+        oldestActivityTime: now - MAX_FRIENDS_AUTO_AGE_SECONDS - 10,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "done", exhausted: true });
+
+    // Stops probing after MAX_FRIENDS_EMPTY_PROBE_FETCHES or a pure-official page.
+    expect(
+      evaluateFriendsInitialLoad({
+        hasMoreHistory: true,
+        storeAvailable: true,
+        cachedFriendCount: 0,
+        fetchesDone: MAX_FRIENDS_EMPTY_PROBE_FETCHES,
+        consecutivePureOfficialFetches: 1,
+        oldestActivityTime: recentOldest,
+        nowSeconds: now,
+      })
+    ).toEqual({ action: "done", exhausted: true });
+  });
+
+  test("resolveCurrentFiber switches to alternate when React double-buffering has swapped FiberRoot.current", () => {
+    const fiberRoot: { current: ReactFiberNode | null } = { current: null };
+    const staleRoot: ReactFiberNode = { return: null, stateNode: fiberRoot };
+    const liveRoot: ReactFiberNode = { return: null, stateNode: fiberRoot };
+    staleRoot.alternate = liveRoot;
+    liveRoot.alternate = staleRoot;
+
+    const staleChild: ReactFiberNode = { return: staleRoot };
+    const liveChild: ReactFiberNode = { return: liveRoot };
+    staleChild.alternate = liveChild;
+    liveChild.alternate = staleChild;
+
+    fiberRoot.current = liveRoot;
+    expect(resolveCurrentFiber(staleChild)).toBe(liveChild);
+    expect(resolveCurrentFiber(liveChild)).toBe(liveChild);
+
+    fiberRoot.current = staleRoot;
+    expect(resolveCurrentFiber(staleChild)).toBe(staleChild);
+  });
+
+  test("sanitizeSettings upgrades v1.0 settings and rejects invalid defaultFriendsCategory", () => {
+    const upgraded = sanitizeSettings({
+      enabled: true,
+      hideFeaturedTile: false,
+      autoConvertChinese: false,
+      openMode: "builtin-modal",
+    });
+    expect(upgraded.showFriendsTab).toBe(true);
+    expect(upgraded.defaultFriendsCategory).toBe("games_cards");
+    expect(upgraded.hideFeaturedTile).toBe(false);
+    expect(upgraded.openMode).toBe("builtin-modal");
+
+    const invalid = sanitizeSettings({
+      showFriendsTab: false,
+      defaultFriendsCategory: "nonexistent",
+      openMode: "invalid",
+    });
+    expect(invalid.showFriendsTab).toBe(false);
+    expect(invalid.defaultFriendsCategory).toBe("games_cards");
+    expect(invalid.openMode).toBe("native-modal");
+
+    const now = 1_766_000_000;
+    expect(isFriendHistoryPastAgeLimit(null, now)).toBe(false);
+    expect(isFriendHistoryPastAgeLimit(0, now)).toBe(false);
+    expect(isFriendHistoryPastAgeLimit(now - MAX_FRIENDS_AUTO_AGE_SECONDS + 1, now)).toBe(false);
+    expect(isFriendHistoryPastAgeLimit(now - MAX_FRIENDS_AUTO_AGE_SECONDS - 1, now)).toBe(true);
   });
 });

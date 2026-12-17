@@ -1,4 +1,13 @@
+export type FeedTab = "official" | "friends";
+
 export type EventCategory = "all" | "major" | "update" | "news" | "event" | "promo";
+
+export type FriendActivityCategory =
+  | "all"
+  | "achievements"
+  | "media"
+  | "reviews_status"
+  | "games_cards";
 
 export type TimeRangeFilter =
   | "all"
@@ -13,6 +22,8 @@ export type DetailOpenMode = "native-modal" | "builtin-modal";
 export interface PluginSettings {
   enabled: boolean;
   hideFeaturedTile: boolean;
+  showFriendsTab: boolean;
+  defaultFriendsCategory: FriendActivityCategory;
   autoConvertChinese: boolean;
   openMode: DetailOpenMode;
 }
@@ -20,6 +31,8 @@ export interface PluginSettings {
 export const DEFAULT_SETTINGS: PluginSettings = {
   enabled: true,
   hideFeaturedTile: true,
+  showFriendsTab: true,
+  defaultFriendsCategory: "games_cards",
   autoConvertChinese: true,
   openMode: "native-modal",
 };

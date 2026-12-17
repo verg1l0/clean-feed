@@ -1,4 +1,4 @@
-import type { EventCategory, OfficialEvent } from "./types";
+import type { EventCategory, FriendActivityCategory, OfficialEvent } from "./types";
 
 export type UILocale = "zh-CN" | "zh-TW" | "en-US";
 
@@ -142,7 +142,15 @@ export function resolveDateLocale(steamLanguage: string): string {
 
 export interface Messages {
   sectionTitle: string;
+  friendsTabTitle: string;
   sectionBadge: (count: number, hasMore: boolean) => string;
+  friendsCategories: Record<FriendActivityCategory, string>;
+  friendsLoadingInitial: string;
+  friendsLoadingOlder: string;
+  friendsNoEvents: string;
+  friendsNoGamesCards: string;
+  friendsNoMatches: string;
+  friendsShowAll: string;
   searchPlaceholder: string;
   clearSearch: string;
   refresh: string;
@@ -176,6 +184,11 @@ export interface Messages {
   settingsEnableDesc: string;
   settingsHideFeaturedLabel: string;
   settingsHideFeaturedDesc: string;
+  settingsShowFriendsTabLabel: string;
+  settingsShowFriendsTabDesc: string;
+  settingsDefaultFriendsCategoryLabel: string;
+  settingsDefaultFriendsCategoryDesc: string;
+  settingsDefaultFriendsRecommendedSuffix: string;
   settingsAutoConvertChineseLabel: string;
   settingsAutoConvertChineseDesc: string;
   settingsOpenModeLabel: string;
@@ -189,7 +202,21 @@ export interface Messages {
 
 const ZH_CN: Messages = {
   sectionTitle: "官方动态",
+  friendsTabTitle: "好友动态",
   sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""} 条`,
+  friendsCategories: {
+    all: "全部",
+    achievements: "成就",
+    media: "截图与视频",
+    reviews_status: "评测与状态",
+    games_cards: "游戏与卡牌",
+  },
+  friendsLoadingInitial: "正在加载好友动态…",
+  friendsLoadingOlder: "正在查找更早的好友动态…",
+  friendsNoEvents: "已加载的记录中暂时没有好友动态。",
+  friendsNoGamesCards: "暂无入库、游玩或卡牌记录，可点击上方分类查看成就、截图或评测。",
+  friendsNoMatches: "当前分类下暂时没有好友动态，可切换其他分类查看。",
+  friendsShowAll: "查看全部",
   searchPlaceholder: "搜索标题或正文关键词…",
   clearSearch: "清空搜索",
   refresh: "刷新",
@@ -231,6 +258,11 @@ const ZH_CN: Messages = {
   settingsEnableDesc: "隐藏 Steam 原生混合动态流，在原位置显示可搜索、可筛选的纯官方动态。",
   settingsHideFeaturedLabel: "隐藏顶部「精选」大卡",
   settingsHideFeaturedDesc: "同时隐藏游戏详情页动态区上方的 Steam 原生精选活动大卡。",
+  settingsShowFriendsTabLabel: "显示「好友动态」标签页",
+  settingsShowFriendsTabDesc: "在动态栏顶部提供「官方动态 / 好友动态」切换入口，自动剔除重复的官方公告并支持按类型筛选；关闭则仅显示纯官方动态。",
+  settingsDefaultFriendsCategoryLabel: "好友动态默认分类",
+  settingsDefaultFriendsCategoryDesc: "切入「好友动态」时默认展示的分类。默认「游戏与卡牌」可避免误触时被好友截图、评测或剧情成就剧透。",
+  settingsDefaultFriendsRecommendedSuffix: "（防剧透推荐）",
   settingsAutoConvertChineseLabel: "繁简中文自动转换",
   settingsAutoConvertChineseDesc: "当厂商只提供繁体中文公告时，自动按词组转为简体中文显示与搜索（保留原有用词，不改动游戏专有名词）。",
   settingsOpenModeLabel: "详情打开方式",
@@ -284,7 +316,21 @@ const ZH_CN: Messages = {
 
 const ZH_TW: Messages = {
   sectionTitle: "官方動態",
+  friendsTabTitle: "好友動態",
   sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""} 則`,
+  friendsCategories: {
+    all: "全部",
+    achievements: "成就",
+    media: "螢幕擷圖與影片",
+    reviews_status: "評論與狀態",
+    games_cards: "遊戲與卡片",
+  },
+  friendsLoadingInitial: "正在載入好友動態…",
+  friendsLoadingOlder: "正在尋找更早的好友動態…",
+  friendsNoEvents: "已載入的紀錄中目前沒有好友動態。",
+  friendsNoGamesCards: "目前沒有入庫、遊玩或卡片紀錄，可點擊上方分類檢視成就、螢幕擷圖或評論。",
+  friendsNoMatches: "目前分類下沒有好友動態，可切換其他分類檢視。",
+  friendsShowAll: "檢視全部",
   searchPlaceholder: "搜尋標題或內文關鍵字…",
   clearSearch: "清除搜尋",
   refresh: "重新整理",
@@ -326,6 +372,11 @@ const ZH_TW: Messages = {
   settingsEnableDesc: "隱藏 Steam 原生混合動態流，於原位顯示可搜尋、可篩選的純官方動態。",
   settingsHideFeaturedLabel: "隱藏頂部「精選」大卡",
   settingsHideFeaturedDesc: "同時隱藏遊戲詳細頁面動態區上方的 Steam 原生精選活動大卡。",
+  settingsShowFriendsTabLabel: "顯示「好友動態」分頁",
+  settingsShowFriendsTabDesc: "在動態欄頂部提供「官方動態 / 好友動態」切換入口，自動隱藏重複的官方公告並支援分類篩選；關閉則僅顯示純官方動態。",
+  settingsDefaultFriendsCategoryLabel: "好友動態預設分類",
+  settingsDefaultFriendsCategoryDesc: "切入「好友動態」時預設顯示的分類。預設「遊戲與卡片」可避免誤觸時被好友螢幕擷圖、評論或劇情成就劇透。",
+  settingsDefaultFriendsRecommendedSuffix: "（防劇透推薦）",
   settingsAutoConvertChineseLabel: "繁簡中文自動轉換",
   settingsAutoConvertChineseDesc: "當廠商僅提供簡體中文公告時，自動依詞組轉為繁體中文顯示與搜尋（保留原有用詞，不改動遊戲專有名詞）。",
   settingsOpenModeLabel: "公告檢視方式",
@@ -379,7 +430,21 @@ const ZH_TW: Messages = {
 
 const EN_US: Messages = {
   sectionTitle: "Official Activity",
+  friendsTabTitle: "Friends",
   sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""}`,
+  friendsCategories: {
+    all: "All",
+    achievements: "Achievements",
+    media: "Screenshots & Videos",
+    reviews_status: "Reviews & Status",
+    games_cards: "Games & Cards",
+  },
+  friendsLoadingInitial: "Loading friend activity…",
+  friendsLoadingOlder: "Searching older friend activity…",
+  friendsNoEvents: "No friend activity in the loaded history yet.",
+  friendsNoGamesCards: "No library, first-play, or card activity yet. Pick a category above to view achievements, screenshots, or reviews.",
+  friendsNoMatches: "No friend activity in this category yet.",
+  friendsShowAll: "Show all",
   searchPlaceholder: "Search titles or patch notes…",
   clearSearch: "Clear search",
   refresh: "Refresh",
@@ -421,6 +486,11 @@ const EN_US: Messages = {
   settingsEnableDesc: "Replace Steam's mixed friend activity feed with a searchable, filterable official-only feed.",
   settingsHideFeaturedLabel: "Hide Featured highlight tile",
   settingsHideFeaturedDesc: "Also hide Steam's large Featured event banner above the activity feed.",
+  settingsShowFriendsTabLabel: "Show Friends Activity tab",
+  settingsShowFriendsTabDesc: "Add an Official / Friends switcher in the feed header with duplicate official posts hidden and category filters; turn off for an official-only view.",
+  settingsDefaultFriendsCategoryLabel: "Default Friends tab category",
+  settingsDefaultFriendsCategoryDesc: "Category shown when switching to the Friends tab. Defaults to Games & Cards to help avoid accidental spoilers from screenshots, reviews, or achievements.",
+  settingsDefaultFriendsRecommendedSuffix: " (Spoiler-safe)",
   settingsAutoConvertChineseLabel: "Auto-convert Chinese scripts",
   settingsAutoConvertChineseDesc: "Automatically convert between Traditional and Simplified Chinese when only the other Chinese script is published.",
   settingsOpenModeLabel: "Event detail viewer",

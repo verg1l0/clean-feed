@@ -1,9 +1,9 @@
 [plugin]
 id = "clean-feed"
 name = "Clean Feed"
-version = "1.0.0"
+version = "1.1.0"
 author = "verg1l0"
-description = "Replace Steam Library's mixed friend activity feed with a clean, searchable, filterable official-only updates feed."
+description = "Split Steam Library's mixed activity feed into a searchable, filterable Official Activity feed and a spoiler-safe, categorized Friends Activity tab."
 
 [frontend]
 entry = "frontend/index.tsx"

@@ -10,16 +10,38 @@ export interface ReactFiberNode {
   child?: ReactFiberNode | null;
   sibling?: ReactFiberNode | null;
   return?: ReactFiberNode | null;
+  alternate?: ReactFiberNode | null;
   stateNode?: unknown;
   memoizedProps?: Record<string, unknown> | null;
 }
 
-function getFiberFromElement(el: Element | null): ReactFiberNode | null {
+/**
+ * Resolves the live committed React Fiber when React's double-buffering has swapped
+ * the FiberRoot's `current` pointer to `alternate` without rewriting `el.__reactFiber$`.
+ */
+export function resolveCurrentFiber(fiber: ReactFiberNode | null): ReactFiberNode | null {
+  if (!fiber || !fiber.alternate) return fiber;
+  let top: ReactFiberNode = fiber;
+  let steps = 0;
+  while (top.return && steps < 250) {
+    top = top.return;
+    steps += 1;
+  }
+  const rootCurrent = (top.stateNode as { current?: ReactFiberNode } | null)?.current;
+  if (rootCurrent && rootCurrent !== top) {
+    return fiber.alternate;
+  }
+  return fiber;
+}
+
+export function getElementFiber(el: Element | null): ReactFiberNode | null {
   if (!el) return null;
   try {
     for (const key of Object.keys(el)) {
       if (key.startsWith("__reactFiber$") || key.startsWith("__reactInternalInstance$")) {
-        return (el as unknown as Record<string, unknown>)[key] as ReactFiberNode;
+        return resolveCurrentFiber(
+          (el as unknown as Record<string, unknown>)[key] as ReactFiberNode
+        );
       }
       if (key.startsWith("__reactContainer$")) {
         const container = (el as unknown as Record<string, unknown>)[key] as
@@ -42,7 +64,7 @@ function collectSeedFibers(doc: Document): ReactFiberNode[] {
   const seen = new Set<ReactFiberNode>();
 
   const tryPush = (el: Element | null) => {
-    const fiber = getFiberFromElement(el);
+    const fiber = getElementFiber(el);
     if (fiber && !seen.has(fiber)) {
       seen.add(fiber);
       seeds.push(fiber);
@@ -102,10 +124,13 @@ export function walkDocumentFibers(
   }
 }
 
-function findFirstHostElement(fiber: ReactFiberNode | null | undefined): HTMLElement | null {
+export function findFirstHostElement(
+  fiber: ReactFiberNode | null | undefined,
+  maxSteps = 24
+): HTMLElement | null {
   let curr = fiber;
   let steps = 0;
-  while (curr && steps < 12) {
+  while (curr && steps < maxSteps) {
     if (
       curr.stateNode &&
       typeof curr.stateNode === "object" &&

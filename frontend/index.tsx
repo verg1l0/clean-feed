@@ -10,6 +10,7 @@ import {
   getOpenLibraryDocuments,
 } from "./steam/context";
 import { findActivityAnchors } from "./steam/fiberAnchor";
+import { clearFriendsActivityFilters } from "./steam/friendsActivity";
 import { ensureFeedStyles, removeFeedStyles } from "./styles/feedStyles";
 
 interface ReactRootLike {
@@ -26,7 +27,9 @@ interface DocController {
   reactRoot: ReactRootLike | null;
   mountedAppId: number | null;
   mountedActivityEl: HTMLElement | null;
+  showNativeActivity: boolean;
   hiddenEls: Set<HTMLElement>;
+  setShowNativeActivity: (show: boolean) => void;
   scheduleReconcile: () => void;
   reconcile: () => void;
   destroy: () => void;
@@ -148,6 +151,8 @@ class OfficialActivityController {
     };
 
     const unmountFeed = (ctrl: DocController) => {
+      clearFriendsActivityFilters(ctrl.mountedActivityEl);
+      ctrl.showNativeActivity = false;
       try {
         ctrl.reactRoot?.unmount();
       } catch {
@@ -169,7 +174,23 @@ class OfficialActivityController {
       reactRoot: null,
       mountedAppId: null,
       mountedActivityEl: null,
+      showNativeActivity: false,
       hiddenEls,
+
+      setShowNativeActivity(show: boolean) {
+        const effective = Boolean(
+          show && getSettings().enabled && getSettings().showFriendsTab && ctrl.mountedActivityEl
+        );
+        if (ctrl.showNativeActivity === effective) return;
+        ctrl.showNativeActivity = effective;
+        if (!effective) {
+          clearFriendsActivityFilters(ctrl.mountedActivityEl);
+        }
+        if (ctrl.hostEl) {
+          ctrl.hostEl.setAttribute("data-oac-mode", effective ? "friends" : "official");
+        }
+        ctrl.reconcile();
+      },
 
       scheduleReconcile() {
         if (ctrl.debounceId !== null) {
@@ -205,6 +226,10 @@ class OfficialActivityController {
 
         const anchor = findActivityAnchors(doc);
         if (!anchor) {
+          if (ctrl.showNativeActivity) {
+            clearFriendsActivityFilters(ctrl.mountedActivityEl);
+            ctrl.showNativeActivity = false;
+          }
           clearHidden();
           if (ctrl.hostEl && !ctrl.hostEl.isConnected) {
             unmountFeed(ctrl);
@@ -212,14 +237,28 @@ class OfficialActivityController {
           return;
         }
 
+        if (
+          !settings.showFriendsTab ||
+          (ctrl.mountedAppId !== null && ctrl.mountedAppId !== anchor.appid) ||
+          (ctrl.mountedActivityEl !== null && ctrl.mountedActivityEl !== anchor.activityEl)
+        ) {
+          if (ctrl.showNativeActivity) {
+            clearFriendsActivityFilters(ctrl.mountedActivityEl);
+            ctrl.showNativeActivity = false;
+          }
+        }
+
         const toHide: HTMLElement[] = [];
-        if (anchor.activityEl) {
+        if (anchor.activityEl && !ctrl.showNativeActivity) {
           toHide.push(anchor.activityEl);
         }
         if (settings.hideFeaturedTile && anchor.featuredEl) {
           toHide.push(anchor.featuredEl);
         }
         setHiddenSet(toHide);
+        if (ctrl.hostEl) {
+          ctrl.hostEl.setAttribute("data-oac-mode", ctrl.showNativeActivity ? "friends" : "official");
+        }
 
         if (!anchor.activityEl || !anchor.activityEl.parentElement) {
           unmountFeed(ctrl);
@@ -244,6 +283,7 @@ class OfficialActivityController {
           const host = doc.createElement("div");
           host.className = "oac-mount-host";
           host.setAttribute("data-oac-mount", "true");
+          host.setAttribute("data-oac-mode", ctrl.showNativeActivity ? "friends" : "official");
           parent.insertBefore(host, anchor.activityEl);
           ctrl.hostEl = host;
           ctrl.reactRoot = createCompatRoot(host);
@@ -257,7 +297,12 @@ class OfficialActivityController {
         ctrl.mountedAppId = anchor.appid;
         ctrl.mountedActivityEl = anchor.activityEl;
         ctrl.reactRoot.render(
-          <OfficialFeed appid={anchor.appid} ownerDoc={doc} />
+          <OfficialFeed
+            appid={anchor.appid}
+            ownerDoc={doc}
+            nativeActivityEl={anchor.activityEl}
+            onShowNativeActivityChange={ctrl.setShowNativeActivity}
+          />
         );
       },
 
