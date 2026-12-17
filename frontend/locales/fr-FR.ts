@@ -24,7 +24,6 @@ export const FR_FR: Messages = {
   friendsSearchOlder: "Chercher plus tôt",
   friendsShowAll: "Tout afficher",
   searchPlaceholder: "Rechercher dans les titres ou notes de patch…",
-  clearSearch: "Effacer la recherche",
   refresh: "Actualiser",
   collapse: "Réduire",
   expand: "Développer",

@@ -19,7 +19,7 @@ export const FRIEND_ACTIVITY_CATEGORIES: FriendActivityCategory[] = [
  * games beyond ~300 items continue seamlessly via downward-scroll auto-load.
  */
 export const FRIENDS_FETCH_BATCH_SIZE = 100;
-export const FRIENDS_HISTORY_FETCH_TIMEOUT_MS = 15000;
+const FRIENDS_HISTORY_FETCH_TIMEOUT_MS = 15000;
 export const MAX_FRIENDS_INITIAL_FETCHES = 2;
 export const MAX_FRIENDS_PURE_OFFICIAL_FETCHES = 2;
 /** Stop automatic fetching once native timeline crosses older than 1 year. */
@@ -199,10 +199,10 @@ export interface NativeFriendsMeta {
   storeAvailable: boolean;
 }
 
-export const FRIENDS_HIDDEN_ATTR = "data-oac-friends-hidden";
-export const FRIENDS_VISIBLE_ATTR = "data-oac-friends-visible";
-export const FRIENDS_DAYS_LIST_ATTR = "data-oac-friends-days-list";
-export const FRIENDS_CARDS_LIST_ATTR = "data-oac-friends-cards-list";
+const FRIENDS_HIDDEN_ATTR = "data-oac-friends-hidden";
+const FRIENDS_VISIBLE_ATTR = "data-oac-friends-visible";
+const FRIENDS_DAYS_LIST_ATTR = "data-oac-friends-days-list";
+const FRIENDS_CARDS_LIST_ATTR = "data-oac-friends-cards-list";
 
 /**
  * Maps a Steam native UserNews / GameActivity event to either "official"
@@ -239,7 +239,7 @@ export function classifyFriendEvent(
   }
 }
 
-export function createEmptyFriendCounts(): Record<FriendActivityCategory, number> {
+function createEmptyFriendCounts(): Record<FriendActivityCategory, number> {
   return {
     all: 0,
     achievements: 0,

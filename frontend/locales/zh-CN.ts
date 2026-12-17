@@ -21,7 +21,6 @@ export const ZH_CN: Messages = {
   friendsSearchOlder: "查找更早记录",
   friendsShowAll: "查看全部",
   searchPlaceholder: "搜索标题或正文关键词…",
-  clearSearch: "清空搜索",
   refresh: "刷新",
   collapse: "收起",
   expand: "展开",

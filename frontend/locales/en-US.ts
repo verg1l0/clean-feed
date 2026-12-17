@@ -32,7 +32,6 @@ export const EN_US: Messages = {
   friendsSearchOlder: "Search older activity",
   friendsShowAll: "Show all",
   searchPlaceholder: "Search titles or patch notes…",
-  clearSearch: "Clear search",
   refresh: "Refresh",
   collapse: "Collapse",
   expand: "Expand",
@@ -79,7 +78,7 @@ export const EN_US: Messages = {
   settingsDefaultFriendsCategoryLabel: "Default Friends tab category",
   settingsDefaultFriendsCategoryDesc:
     "Category shown when switching to the Friends tab. Defaults to Games & Cards to help avoid accidental spoilers from screenshots, reviews, or achievements.",
-  settingsDefaultFriendsRecommendedSuffix: " (Spoiler-safe)",
+  settingsDefaultFriendsRecommendedSuffix: " (Recommended)",
   settingsAutoConvertChineseLabel: "Auto-convert Chinese scripts",
   settingsAutoConvertChineseDesc:
     "Automatically convert between Traditional and Simplified Chinese when only the other Chinese script is published.",

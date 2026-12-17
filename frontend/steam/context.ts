@@ -176,7 +176,7 @@ export function getOpenLibraryDocuments(): Document[] {
   return Array.from(docs);
 }
 
-export function buildNewsHubOverlayUrl(event: OfficialEvent): string {
+function buildNewsHubOverlayUrl(event: OfficialEvent): string {
   const url = new URL(`https://store.steampowered.com/news/app/${event.appid}`);
   if (event.clanSteamId) {
     url.searchParams.set("emclan", event.clanSteamId);

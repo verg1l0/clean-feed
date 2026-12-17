@@ -24,7 +24,6 @@ export const JA_JP: Messages = {
   friendsSearchOlder: "過去の履歴を検索",
   friendsShowAll: "すべて表示",
   searchPlaceholder: "タイトルやパッチノートを検索…",
-  clearSearch: "検索をクリア",
   refresh: "更新",
   collapse: "折りたたむ",
   expand: "展開",

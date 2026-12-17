@@ -114,7 +114,7 @@ export function updateAppFilter(appid: number, patch: Partial<FeedFilterState>):
   return cache.filter;
 }
 
-export function normalizeForSearch(text: string): string {
+function normalizeForSearch(text: string): string {
   try {
     return text.normalize("NFKC").toLowerCase();
   } catch {
@@ -211,7 +211,7 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&nbsp;/g, " ");
 }
 
-export function stripSteamMarkup(raw: string): string {
+function stripSteamMarkup(raw: string): string {
   return decodeHtmlEntities(resolveBodyMediaUrls(raw))
     .replace(/\[img\][\s\S]*?\[\/img\]/gi, " ")
     .replace(/\[previewyoutube=[^\]]+\]\[\/previewyoutube\]/gi, " ")

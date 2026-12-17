@@ -24,7 +24,6 @@ export const DE_DE: Messages = {
   friendsSearchOlder: "Ältere durchsuchen",
   friendsShowAll: "Alle anzeigen",
   searchPlaceholder: "Titel oder Patchnotes durchsuchen…",
-  clearSearch: "Suche leeren",
   refresh: "Aktualisieren",
   collapse: "Einklappen",
   expand: "Ausklappen",

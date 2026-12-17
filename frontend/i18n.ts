@@ -166,7 +166,7 @@ export function isChineseUILocale(steamLanguage: string): boolean {
   return locale === "zh-CN" || locale === "zh-TW";
 }
 
-export function resolveDateLocale(steamLanguage: string): string {
+function resolveDateLocale(steamLanguage: string): string {
   const key = steamLanguage.trim().toLowerCase();
   if (key in STEAM_LANGUAGE_TO_BCP47) {
     return STEAM_LANGUAGE_TO_BCP47[key];

@@ -24,7 +24,6 @@ export const RU_RU: Messages = {
   friendsSearchOlder: "Искать раньше",
   friendsShowAll: "Показать все",
   searchPlaceholder: "Поиск по заголовкам и патчноутам…",
-  clearSearch: "Очистить поиск",
   refresh: "Обновить",
   collapse: "Свернуть",
   expand: "Развернуть",

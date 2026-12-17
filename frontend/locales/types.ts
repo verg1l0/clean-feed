@@ -27,7 +27,6 @@ export interface Messages {
   friendsSearchOlder: string;
   friendsShowAll: string;
   searchPlaceholder: string;
-  clearSearch: string;
   refresh: string;
   collapse: string;
   expand: string;

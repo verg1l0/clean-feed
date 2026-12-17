@@ -24,7 +24,6 @@ export const KO_KR: Messages = {
   friendsSearchOlder: "이전 기록 검색",
   friendsShowAll: "전체 보기",
   searchPlaceholder: "제목 또는 패치 노트 검색…",
-  clearSearch: "검색 지우기",
   refresh: "새로고침",
   collapse: "접기",
   expand: "펼치기",
