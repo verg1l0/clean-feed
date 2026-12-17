@@ -120,8 +120,8 @@ bun run dev
 │   │   └── PluginSettings.tsx      # Millennium 插件设置页
 │   ├── styles/
 │   │   └── feedStyles.ts           # 注入到库窗口的作用域样式
-│   └── types/
-│       └── opencc.d.ts             # opencc-js 子路径类型声明
+│   └── vendor/
+│       └── opencc/                 # 内置 opencc-js@1.4.2 转换核心与繁简词典（MIT / Apache-2.0）
 ├── scripts/
 │   ├── install.ps1                 # Windows PowerShell 一键安装与更新脚本
 │   └── uninstall.ps1               # Windows PowerShell 卸载脚本

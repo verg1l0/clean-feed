@@ -120,8 +120,8 @@ bun run dev
 │   │   └── PluginSettings.tsx      # Millennium plugin settings panel
 │   ├── styles/
 │   │   └── feedStyles.ts           # Scoped styles injected into Steam Library windows
-│   └── types/
-│       └── opencc.d.ts             # Type declarations for opencc-js subpath imports
+│   └── vendor/
+│       └── opencc/                 # Vendored opencc-js@1.4.2 runtime & Chinese dictionaries (MIT / Apache-2.0)
 ├── scripts/
 │   ├── install.ps1                 # Windows PowerShell installer / updater
 │   └── uninstall.ps1               # Windows PowerShell uninstaller

@@ -1,8 +1,21 @@
-import { ConverterFactory, type ConverterFunction } from "opencc-js/core";
-import fromCn from "opencc-js/from/cn";
-import fromTw from "opencc-js/from/tw";
-import toCn from "opencc-js/to/cn";
-import toTw from "opencc-js/to/tw";
+import {
+  ConverterFactory,
+  type ConverterFunction,
+  type DictGroup,
+} from "../vendor/opencc/core.js";
+import STCharacters from "../vendor/opencc/dict/STCharacters.js";
+import STPhrases from "../vendor/opencc/dict/STPhrases.js";
+import TSCharacters from "../vendor/opencc/dict/TSCharacters.js";
+import TSPhrases from "../vendor/opencc/dict/TSPhrases.js";
+import TWVariants from "../vendor/opencc/dict/TWVariants.js";
+import TWVariantsPhrases from "../vendor/opencc/dict/TWVariantsPhrases.js";
+import TWVariantsRev from "../vendor/opencc/dict/TWVariantsRev.js";
+import TWVariantsRevPhrases from "../vendor/opencc/dict/TWVariantsRevPhrases.js";
+
+const fromCn: DictGroup[] = [[STPhrases, STCharacters]];
+const fromTw: DictGroup[] = [[TWVariantsRevPhrases, TWVariantsRev]];
+const toCn: DictGroup[] = [[TSPhrases, TSCharacters]];
+const toTw: DictGroup[] = [[TWVariantsPhrases, TWVariants]];
 
 export type ChineseConvertDirection = "tw2cn" | "cn2tw";
 

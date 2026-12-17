@@ -2,7 +2,7 @@
 
 Clean Feed is licensed under the [MIT License](LICENSE).
 
-Compiled `.star` plugin packages bundle portions of the following third-party software and dictionary data:
+The source repository (`frontend/vendor/opencc/`) and compiled `.star` plugin packages vendor and bundle portions of the following third-party software and dictionary data (`opencc-js@1.4.2` / `opencc-data@1.4.2`):
 
 ---
 

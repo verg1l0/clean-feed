@@ -1,6 +1,6 @@
 {
   "name": "clean-feed",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Split Steam Library's mixed activity feed into a searchable, filterable Official Activity feed and a spoiler-safe, categorized Friends Activity tab.",
   "private": true,
   "scripts": {
@@ -17,8 +17,5 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "typescript": "^5.8.2"
-  },
-  "dependencies": {
-    "opencc-js": "^1.4.2"
   }
 }
