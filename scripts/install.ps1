@@ -63,7 +63,6 @@ function Find-SteamDirectory([string]$Override) {
 function Test-MillenniumInstalled([string]$SteamRoot) {
   return (Test-Path (Join-Path $SteamRoot "millennium\bin")) -or
          (Test-Path (Join-Path $SteamRoot "wsock32.dll")) -or
-         (Test-Path (Join-Path $SteamRoot "millennium\config\config.json")) -or
          (Test-Path (Join-Path $SteamRoot "millennium.dll"))
 }
 
