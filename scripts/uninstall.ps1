@@ -94,7 +94,8 @@ if ($removeMillennium -match '^(y|yes)$') {
     Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
     Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
     Write-Host "Launching Millennium Installer. Choose Uninstall in the setup window." -ForegroundColor Cyan
-    Start-Process -FilePath $installerExe -Wait
+    $proc = Start-Process -FilePath $installerExe -PassThru
+    if ($proc) { $proc.WaitForExit() }
   } finally {
     if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
   }

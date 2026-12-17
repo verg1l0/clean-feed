@@ -108,8 +108,9 @@ if (-not (Test-MillenniumInstalled $steamRoot)) {
   try {
     Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
     Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
-    Write-Host "Launching Millennium Installer. Complete the setup window to continue installing Clean Feed..." -ForegroundColor Cyan
-    Start-Process -FilePath $installerExe -Wait
+    Write-Host "Launching Millennium Installer. Complete setup (you can uncheck Launch Steam) to continue installing Clean Feed..." -ForegroundColor Cyan
+    $proc = Start-Process -FilePath $installerExe -PassThru
+    if ($proc) { $proc.WaitForExit() }
   } finally {
     if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
   }
