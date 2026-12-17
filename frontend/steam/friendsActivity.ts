@@ -265,8 +265,10 @@ function getAppActivityStore(ownerDoc?: Document): SteamAppActivityStoreLike | n
   return null;
 }
 
-export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): NativeFriendsMeta {
-  const store = getAppActivityStore(ownerDoc);
+export function readNativeFriendsMetaFromStore(
+  store: SteamAppActivityStoreLike | null | undefined,
+  appid: number
+): NativeFriendsMeta {
   if (!store || typeof store.GetAppActivity !== "function") {
     return {
       cachedDayCount: 0,
@@ -281,16 +283,28 @@ export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): Native
   try {
     const activity = store.GetAppActivity(appid);
     if (!activity) {
+      // Activity object is not restored/loaded yet; do not treat unknown state as confirmed empty.
       return {
         cachedDayCount: 0,
         cachedFriendCount: 0,
         cachedTotalCount: 0,
         hasMoreHistory: true,
         oldestActivityTime: null,
-        storeAvailable: true,
+        storeAvailable: false,
       };
     }
-    const days = Array.isArray(activity.appActivityByDay) ? activity.appActivityByDay : [];
+    if (!Array.isArray(activity.appActivityByDay)) {
+      // Activity object exists but its day-list schema is unrecognized -> fail closed.
+      return {
+        cachedDayCount: 0,
+        cachedFriendCount: 0,
+        cachedTotalCount: 0,
+        hasMoreHistory: false,
+        oldestActivityTime: null,
+        storeAvailable: false,
+      };
+    }
+    const days = activity.appActivityByDay;
     const cachedDayCount = days.length;
     let cachedFriendCount = 0;
     let cachedTotalCount = 0;
@@ -335,6 +349,42 @@ export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): Native
   }
 }
 
+export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): NativeFriendsMeta {
+  return readNativeFriendsMetaFromStore(getAppActivityStore(ownerDoc), appid);
+}
+
+async function awaitWithDeadline(
+  pending: Promise<unknown>,
+  deadline: number
+): Promise<"settled" | "timeout"> {
+  const remainingMs = deadline - Date.now();
+  if (remainingMs <= 0) {
+    return "timeout";
+  }
+
+  let timedOut = false;
+  let timerId: ReturnType<typeof globalThis.setTimeout> | null = null;
+  try {
+    await Promise.race([
+      pending.then(
+        () => undefined,
+        () => undefined
+      ),
+      new Promise<void>((resolve) => {
+        timerId = globalThis.setTimeout(() => {
+          timedOut = true;
+          resolve();
+        }, remainingMs);
+      }),
+    ]);
+  } finally {
+    if (timerId !== null) {
+      globalThis.clearTimeout(timerId);
+    }
+  }
+  return timedOut ? "timeout" : "settled";
+}
+
 export interface WaitForActivityReadyOptions {
   triggerFetch?: boolean;
   isCancelled?: () => boolean;
@@ -361,11 +411,17 @@ export async function waitForStoreActivityReady(
     pollIntervalMs = 35,
   } = options;
 
+  const deadline = Date.now() + timeoutMs;
+
   if (triggerFetch) {
     try {
       store.GetAppActivity(appid);
       if (typeof store.FetchLatestActivity === "function") {
-        await store.FetchLatestActivity(appid, false);
+        const maybePromise = store.FetchLatestActivity(appid, false);
+        if (maybePromise && typeof maybePromise.then === "function") {
+          const outcome = await awaitWithDeadline(maybePromise, deadline);
+          if (outcome === "timeout" || isCancelled?.()) return false;
+        }
       }
     } catch {
       return false;
@@ -391,7 +447,6 @@ export async function waitForStoreActivityReady(
     }
   };
 
-  const deadline = Date.now() + timeoutMs;
   while (true) {
     if (isCancelled?.()) return false;
     const activity = readActivity();
@@ -399,14 +454,16 @@ export async function waitForStoreActivityReady(
       break;
     }
     if (Date.now() >= deadline) {
-      return Boolean(activity) && !isCancelled?.();
+      return false;
     }
-    await new Promise<void>((resolve) => globalThis.setTimeout(resolve, pollIntervalMs));
+    const sleepMs = Math.min(pollIntervalMs, Math.max(1, deadline - Date.now()));
+    await new Promise<void>((resolve) => globalThis.setTimeout(resolve, sleepMs));
   }
 
   if (isCancelled?.()) return false;
 
-  // Drain any in-flight merge (e.g. LoadDetailsAndSave or FetchLatestActivityFromServer).
+  // Drain any in-flight merge (e.g. LoadDetailsAndSave or FetchLatestActivityFromServer)
+  // within the shared deadline so a stalled Steam merge ends this pass cleanly.
   for (let pass = 0; pass < 3; pass += 1) {
     if (isCancelled?.()) return false;
     const pendingMerge = store.m_mapMergeQueue?.get?.(appid);
@@ -414,13 +471,12 @@ export async function waitForStoreActivityReady(
       break;
     }
     const activity = readActivity();
-    await runWithFastFriendsDetails(activity, async () => {
-      try {
-        await pendingMerge;
-      } catch {
-        // Ignore upstream Steam merge errors and re-read current cache state.
-      }
-    });
+    const outcome = await runWithFastFriendsDetails(activity, () =>
+      awaitWithDeadline(pendingMerge, deadline)
+    );
+    if (outcome === "timeout" || isCancelled?.()) {
+      return false;
+    }
     if (store.m_mapMergeQueue?.get?.(appid) === pendingMerge) {
       break;
     }
@@ -449,10 +505,18 @@ export async function refreshNativeFriendsActivity(
   const store = getAppActivityStore(ownerDoc);
   if (!store || typeof store.FetchLatestActivity !== "function") return false;
   try {
-    await store.FetchLatestActivity(appid, true);
+    const deadline = Date.now() + 5000;
+    const maybePromise = store.FetchLatestActivity(appid, true);
+    if (maybePromise && typeof maybePromise.then === "function") {
+      const outcome = await awaitWithDeadline(maybePromise, deadline);
+      if (outcome === "timeout" || isCancelled?.()) return false;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) return false;
     return await waitForStoreActivityReady(store, appid, {
       triggerFetch: false,
       isCancelled,
+      timeoutMs: remainingMs,
     });
   } catch {
     return false;

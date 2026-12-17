@@ -466,7 +466,7 @@ export function useFriendsActivity({
             syncDom(true);
           }
 
-          if (!ready && meta.cachedDayCount === 0) {
+          if (!ready) {
             return;
           }
 

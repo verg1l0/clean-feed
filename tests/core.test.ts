@@ -40,6 +40,7 @@ import {
   MAX_FRIENDS_AUTO_AGE_SECONDS,
   MAX_FRIENDS_INITIAL_FETCHES,
   MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
+  readNativeFriendsMetaFromStore,
   runWithFastFriendsDetails,
   shouldRevealNativeFriendsFeed,
   STEAM_USER_NEWS_TYPE,
@@ -733,6 +734,83 @@ describe("friends activity classification & localization", () => {
       timeoutMs: 1000,
     });
     expect(cancelled).toBe(false);
+
+    // A stalled Steam merge promise must time out cleanly instead of hanging loading state forever.
+    const hangingStore: SteamAppActivityStoreLike = {
+      m_mapAppActivity: new Map([[42, { appActivityByDay: [] }]]),
+      m_setAppsLoading: new Set(),
+      m_mapMergeQueue: new Map([[42, new Promise(() => {})]]),
+      GetAppActivity: (id) => (id === 42 ? { appActivityByDay: [] } : undefined),
+    };
+    const started = Date.now();
+    const timedOutReady = await waitForStoreActivityReady(hangingStore, 42, {
+      pollIntervalMs: 10,
+      timeoutMs: 60,
+    });
+    expect(timedOutReady).toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  test("readNativeFriendsMetaFromStore marks unrecognized day-list schema as storeAvailable=false", () => {
+    // Missing activity (not restored yet) -> unknown, not confirmed empty.
+    const unloaded = readNativeFriendsMetaFromStore(
+      { GetAppActivity: () => undefined },
+      100
+    );
+    expect(unloaded.storeAvailable).toBe(false);
+    expect(unloaded.hasMoreHistory).toBe(true);
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        storeAvailable: unloaded.storeAvailable,
+        cachedDayCount: unloaded.cachedDayCount,
+        filterMatched: false,
+      })
+    ).toBe(false);
+
+    // Steam returns an activity object, but appActivityByDay was renamed/non-array -> fail closed.
+    const renamed = readNativeFriendsMetaFromStore(
+      {
+        GetAppActivity: () =>
+          ({ renamedDays: [{ events: [] }] }) as unknown as { appActivityByDay?: unknown[] },
+      },
+      100
+    );
+    expect(renamed.storeAvailable).toBe(false);
+    expect(renamed.cachedDayCount).toBe(0);
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        storeAvailable: renamed.storeAvailable,
+        cachedDayCount: renamed.cachedDayCount,
+        filterMatched: false,
+      })
+    ).toBe(false);
+
+    // Explicitly empty appActivityByDay array -> confirmed empty, safe to reveal.
+    const confirmedEmpty = readNativeFriendsMetaFromStore(
+      {
+        GetAppActivity: () => ({
+          appActivityByDay: [],
+          m_bNoMoreHistoryAvailable: true,
+        }),
+      },
+      100
+    );
+    expect(confirmedEmpty.storeAvailable).toBe(true);
+    expect(confirmedEmpty.cachedDayCount).toBe(0);
+    expect(confirmedEmpty.hasMoreHistory).toBe(false);
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        storeAvailable: confirmedEmpty.storeAvailable,
+        cachedDayCount: confirmedEmpty.cachedDayCount,
+        filterMatched: false,
+      })
+    ).toBe(true);
   });
 
   test("sanitizeSettings upgrades v1.0 settings and rejects invalid defaultFriendsCategory", () => {
