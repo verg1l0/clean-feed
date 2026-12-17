@@ -42,11 +42,33 @@ Steam's game detail page mixes developer announcements and patch notes together 
 
 ## Installation
 
-1. Download `clean-feed.star` from the [Latest Release](https://github.com/verg1l0/clean-feed/releases/latest) and place it in your Steam Millennium plugins folder:
+### Quick Install / Update (Windows PowerShell)
+
+Run in Windows PowerShell (also checks for Millennium and offers to run the official installer from `steambrew.app` if not installed yet):
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
+```
+
+Re-run the same command anytime to update to the latest release. You can inspect [scripts/install.ps1](scripts/install.ps1) directly before running.
+
+### Manual Install
+
+1. Install [Millennium](https://steambrew.app/) **v3.4.0+**, then download `clean-feed.star` from the [Latest Release](https://github.com/verg1l0/clean-feed/releases/latest) and place it in:
    ```text
    <Steam Directory>/millennium/plugins/clean-feed.star
    ```
 2. Restart Steam and enable **Clean Feed** under **Steam → Millennium → Plugins**.
+
+### Uninstall
+
+Run in Windows PowerShell to remove Clean Feed (leaves Millennium and your other plugins untouched, with an optional prompt to run Millennium's official uninstaller):
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/uninstall.ps1 | iex
+```
+
+Or manually delete `<Steam Directory>/millennium/plugins/clean-feed.star` and restart Steam.
 
 ## Development & Building from Source
 
@@ -100,6 +122,9 @@ bun run dev
 │   │   └── feedStyles.ts           # Scoped styles injected into Steam Library windows
 │   └── types/
 │       └── opencc.d.ts             # Type declarations for opencc-js subpath imports
+├── scripts/
+│   ├── install.ps1                 # Windows PowerShell installer / updater
+│   └── uninstall.ps1               # Windows PowerShell uninstaller
 └── tests/
     └── core.test.ts                # Unit tests for filtering, i18n, OpenCC, settings & policies
 ```

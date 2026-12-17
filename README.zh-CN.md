@@ -40,13 +40,35 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
 - Steam 桌面客户端（已实机验证：Windows 稳定版与 Beta 版）
 - [Millennium](https://steambrew.app/) **v3.4.0+**（已实机验证：v3.7.0）
 
-## 安装与使用
+## 安装与卸载
 
-1. 前往 [最新 Release 页面](https://github.com/verg1l0/clean-feed/releases/latest) 下载 `clean-feed.star`，放入 Steam 的 Millennium 插件目录：
+### 一键安装 / 更新（Windows PowerShell）
+
+在 Windows 终端 / PowerShell 中粘贴运行（若未安装 Millennium，会征得确认后调用 `steambrew.app` 官方安装器；再次运行同一命令即可一键更新）：
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
+```
+
+脚本完全开源明文，运行前可直接审阅 [scripts/install.ps1](scripts/install.ps1)。如果手头已有 `clean-feed.star`，将它与 `install.ps1` 放在同一目录运行即可离线安装。
+
+### 手动安装
+
+1. 先安装 [Millennium](https://steambrew.app/) **v3.4.0+**，再前往 [最新 Release 页面](https://github.com/verg1l0/clean-feed/releases/latest) 下载 `clean-feed.star`，放入：
    ```text
    <Steam安装目录>\millennium\plugins\clean-feed.star
    ```
 2. 重启 Steam，在 **Steam → Millennium → Plugins** 中启用 **Clean Feed**。
+
+### 卸载
+
+在 PowerShell 中运行以下命令即可彻底移除 Clean Feed（不触碰其他插件或皮肤；最后可按需选择是否同时运行 Millennium 官方卸载脚本）：
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/uninstall.ps1 | iex
+```
+
+也可以直接手动删除 `<Steam安装目录>\millennium\plugins\clean-feed.star` 并重启 Steam。
 
 ## 开发与源码构建
 
@@ -100,6 +122,9 @@ bun run dev
 │   │   └── feedStyles.ts           # 注入到库窗口的作用域样式
 │   └── types/
 │       └── opencc.d.ts             # opencc-js 子路径类型声明
+├── scripts/
+│   ├── install.ps1                 # Windows PowerShell 一键安装与更新脚本
+│   └── uninstall.ps1               # Windows PowerShell 卸载脚本
 └── tests/
     └── core.test.ts                # 筛选分类、多语言、OpenCC、设置与加载策略单元测试
 ```

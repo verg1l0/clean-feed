@@ -1,0 +1,162 @@
+<#
+.SYNOPSIS
+  Install or update Clean Feed for Steam Millennium on Windows.
+.DESCRIPTION
+  Transparent installer/updater for Clean Feed (https://github.com/verg1l0/clean-feed):
+  1. Locates your Steam installation via the Windows registry.
+  2. Checks for Millennium and, with your confirmation, runs the official installer from https://steambrew.app/install.ps1.
+  3. Installs clean-feed.star from a local file (if provided or next to this script) or the latest GitHub Release.
+  4. Enables "clean-feed" in Millennium's config.json if it already exists.
+#>
+param(
+  [string]$FilePath = "",
+  [string]$SteamDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$PluginId = "clean-feed"
+$ReleaseUrl = "https://github.com/verg1l0/clean-feed/releases/latest/download/clean-feed.star"
+$MillenniumInstallUrl = "https://steambrew.app/install.ps1"
+
+function Find-SteamDirectory([string]$Override) {
+  if ($Override -and (Test-Path (Join-Path $Override "steam.exe"))) {
+    return (Resolve-Path $Override).Path
+  }
+
+  $regCandidates = @(
+    @{ Path = "HKCU:\Software\Valve\Steam"; Name = "SteamPath" },
+    @{ Path = "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam"; Name = "InstallPath" },
+    @{ Path = "HKLM:\SOFTWARE\Valve\Steam"; Name = "InstallPath" }
+  )
+
+  foreach ($entry in $regCandidates) {
+    try {
+      $val = (Get-ItemProperty -Path $entry.Path -Name $entry.Name -ErrorAction SilentlyContinue).($entry.Name)
+      if ($val) {
+        $normalized = $val -replace "/", "\"
+        if (Test-Path (Join-Path $normalized "steam.exe")) {
+          return (Resolve-Path $normalized).Path
+        }
+      }
+    } catch { }
+  }
+
+  foreach ($dir in @("C:\Program Files (x86)\Steam", "C:\Program Files\Steam")) {
+    if (Test-Path (Join-Path $dir "steam.exe")) {
+      return $dir
+    }
+  }
+
+  $inputPath = Read-Host "Steam folder not found automatically. Enter your Steam installation path"
+  if ($inputPath) {
+    $trimmed = $inputPath.Trim('"')
+    if (Test-Path (Join-Path $trimmed "steam.exe")) {
+      return (Resolve-Path $trimmed).Path
+    }
+  }
+
+  throw "Valid Steam installation not found (steam.exe missing)."
+}
+
+function Test-MillenniumInstalled([string]$SteamRoot) {
+  return (Test-Path (Join-Path $SteamRoot "millennium\bin")) -or
+         (Test-Path (Join-Path $SteamRoot "millennium\config\config.json")) -or
+         (Test-Path (Join-Path $SteamRoot "millennium.dll"))
+}
+
+function Enable-PluginInConfig([string]$ConfigPath, [string]$Id) {
+  if (-not (Test-Path $ConfigPath)) { return $false }
+  try {
+    $raw = Get-Content -Path $ConfigPath -Raw -Encoding UTF8
+    $cfg = $raw | ConvertFrom-Json
+    if ($null -eq $cfg.plugins) {
+      $cfg | Add-Member -NotePropertyName "plugins" -NotePropertyValue ([PSCustomObject]@{ enabledPlugins = @() }) -Force
+    }
+    $list = @()
+    if ($null -ne $cfg.plugins.enabledPlugins) {
+      $list = @($cfg.plugins.enabledPlugins)
+    }
+    if ($list -notcontains $Id) {
+      $list += $Id
+      $cfg.plugins.enabledPlugins = $list
+      $json = $cfg | ConvertTo-Json -Depth 10
+      [System.IO.File]::WriteAllText($ConfigPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    return $true
+  } catch {
+    return $false
+  }
+}
+
+Write-Host ""
+Write-Host "=== Clean Feed Installer ===" -ForegroundColor Cyan
+
+$steamRoot = Find-SteamDirectory $SteamDir
+Write-Host "Steam directory: $steamRoot"
+
+if (-not (Test-MillenniumInstalled $steamRoot)) {
+  Write-Host ""
+  Write-Host "Millennium (open-source Steam plugin framework, https://steambrew.app) is not installed yet." -ForegroundColor Yellow
+  $answer = Read-Host "Run Millennium's official installer now? [Y/n]"
+  if ($answer -match '^(n|no)$') {
+    Write-Host "Cancelled. Install Millennium from https://steambrew.app first, then re-run this script."
+    return
+  }
+  Write-Host "Running official Millennium installer..." -ForegroundColor Cyan
+  $millenniumScript = (Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallUrl).Content
+  & ([scriptblock]::Create($millenniumScript))
+} else {
+  Write-Host "Millennium detected." -ForegroundColor Green
+}
+
+$pluginsDir = Join-Path $steamRoot "millennium\plugins"
+if (-not (Test-Path $pluginsDir)) {
+  New-Item -ItemType Directory -Path $pluginsDir -Force | Out-Null
+}
+
+$targetFile = Join-Path $pluginsDir "clean-feed.star"
+$localCandidate = ""
+if ($FilePath -and (Test-Path $FilePath)) {
+  $localCandidate = (Resolve-Path $FilePath).Path
+} elseif ($PSScriptRoot) {
+  $sibling = Join-Path $PSScriptRoot "clean-feed.star"
+  if (Test-Path $sibling) {
+    $localCandidate = $sibling
+  }
+}
+
+if ($localCandidate) {
+  Write-Host "Installing from local file: $localCandidate" -ForegroundColor Cyan
+  Copy-Item -Path $localCandidate -Destination $targetFile -Force
+} else {
+  Write-Host "Downloading latest clean-feed.star from GitHub Releases..." -ForegroundColor Cyan
+  $tempFile = "$targetFile.tmp"
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri $ReleaseUrl -OutFile $tempFile -TimeoutSec 30
+    $size = (Get-Item $tempFile).Length
+    if ($size -lt 10240) {
+      throw "Downloaded file looks incomplete ($size bytes)."
+    }
+    Move-Item -Path $tempFile -Destination $targetFile -Force
+  } catch {
+    if (Test-Path $tempFile) { Remove-Item $tempFile -Force -ErrorAction SilentlyContinue }
+    Write-Host ""
+    Write-Host "Download failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Check your network/proxy, or manually place clean-feed.star into: $pluginsDir" -ForegroundColor Yellow
+    return
+  }
+}
+
+$configPath = Join-Path $steamRoot "millennium\config\config.json"
+$enabled = Enable-PluginInConfig $configPath $PluginId
+
+Write-Host ""
+Write-Host "Clean Feed installed -> $targetFile" -ForegroundColor Green
+if ($enabled) {
+  Write-Host "Enabled automatically in Millennium config. Restart Steam to apply." -ForegroundColor Green
+} else {
+  Write-Host "Restart Steam, then enable Clean Feed under Steam -> Millennium -> Plugins." -ForegroundColor Yellow
+}
+Write-Host ""
