@@ -15,7 +15,7 @@ Steam's game detail page mixes developer announcements and patch notes together 
 - **Official Activity (default view)**
   - Multi-keyword search across titles and patch notes with highlighted context snippets.
   - 5 categories (`Major Updates`, `Regular Updates`, `News`, `Events`, `Sales & Streams`), including patch notes posted under News.
-  - Relative date range (`Last 7/30/90/365 days`) and per-year filtering, loading older announcements automatically as you browse or filter.
+  - Relative date range (`Last 7/30 days`, `Last 3 months`, `Last year`) and per-year filtering, loading older announcements automatically as you browse or filter.
   - Hides Steam's Featured highlight banner above the feed by default (configurable in settings).
 - **Friends Activity (optional tab)**
   - Removes duplicate official announcements from the Friends view while keeping Steam's native social features intact (status updates, likes, comments, and screenshot viewer).
@@ -28,8 +28,8 @@ Steam's game detail page mixes developer announcements and patch notes together 
   - Follows your Steam client language with automatic fallbacks (`zh-CN → zh-TW → en`, `zh-TW → zh-CN → en`, or `<language> → en`).
   - Optional Traditional ↔ Simplified Chinese script conversion (via `opencc-js`, preserving regional game terminology and BBCode) synced into Steam's native event overlay on Chinese locales.
   - Plugin interface available in 10 languages (`English`, `简体中文`, `繁體中文`, `Русский`, `日本語`, `한국어`, `Deutsch`, `Français`, `Español`, `Português (BR)`), with English fallback for other Steam languages. Community translation PRs are welcome—see [frontend/locales/en-US.ts](frontend/locales/en-US.ts).
-- **Update-Resilient**
-  - Locates Library sections structurally rather than relying on hashed CSS class names (verified on the default Steam theme).
+- **Native Controls & Update-Resilient Structure**
+  - Uses native Steam UI controls (`TextField`, `Dropdown`, `DialogButton`, `Field`, `Toggle`) and locates Library sections structurally rather than relying on hashed CSS class names.
 
 ![Clean Feed category and time range filtering inside Steam Library](docs/screenshots/events-en.webp)
 
@@ -37,7 +37,7 @@ Steam's game detail page mixes developer announcements and patch notes together 
 
 ## Requirements
 
-- Steam Desktop Client (verified on Windows Stable & Beta)
+- Steam Desktop Client (verified on Windows)
 - [Millennium](https://steambrew.app/) **v3.4.0+** (verified on v3.7.0)
 
 ## Installation

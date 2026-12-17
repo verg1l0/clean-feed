@@ -4,7 +4,7 @@
 
 一个面向 **Steam Millennium (v3.4+)** 的桌面端插件，将 Steam 游戏库详情页中混杂的原生动态流清晰拆分为两个视图：可搜索筛选的 **官方动态** 与按剧透风险分区的 **好友动态**。
 
-![Clean Feed 在 Steam 游戏库中的关键词搜索高亮与分类筛选](docs/screenshots/search-zh.webp)
+![Clean Feed 在 Steam 游戏库中的中文关键词搜索高亮与分类筛选](docs/screenshots/search-zh.webp)
 
 ## 简介
 
@@ -15,7 +15,7 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
 - **官方动态（默认视图）**
   - 支持标题与正文多关键词实时搜索，并截取高亮上下文摘要。
   - 5 大分类（重大更新 / 常规更新 / 新闻公告 / 游戏活动 / 折扣与直播），自动归类发布在「新闻」下的常见补丁与更新日志。
-  - 支持相对时间范围（近 7/30/90/365 天）与按年份筛选，浏览和筛选时自动加载更早公告。
+  - 支持相对时间范围（近 7/30 天、近 3 个月、近 1 年）与按年份筛选，浏览和筛选时自动加载更早公告。
   - 默认隐藏动态区上方的 Steam 原生「精选」大卡（可在设置中恢复）。
 - **好友动态（可选标签页）**
   - 自动过滤重复的官方公告，同时完整保留 Steam 原生社交功能（发布状态、点赞、评论、查看大图）。
@@ -28,16 +28,18 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
   - 自动跟随 Steam 客户端全语种，支持语言回退（`简中 → 繁中 → 英文` / `繁中 → 简中 → 英文` / `当前语言 → 英文`）。
   - 在中文环境下提供可选的繁简字形自动转换（基于 `opencc-js`，保留地区译名、游戏专有名词与 BBCode 格式），并同步生效于 Steam 原生详情浮层。
   - 插件界面内置 10 种语言（`English`、`简体中文`、`繁體中文`、`Русский`、`日本語`、`한국어`、`Deutsch`、`Français`、`Español`、`Português (BR)`），其他语言自动回退英文；欢迎通过 PR 贡献更多语种翻译，模板见 [frontend/locales/en-US.ts](frontend/locales/en-US.ts)。
-- **结构定位与抗更新**
-  - 不依赖易变的混淆 CSS 类名，通过结构定位动态区块（已在 Steam 默认主题下实机验证）。
+- **原生控件与结构定位**
+  - 使用 Steam 原生界面控件（`TextField`、`Dropdown`、`DialogButton`、`Field`、`Toggle`），并通过结构定位动态区块，不依赖易变的混淆 CSS 类名。
 
-![Clean Feed 分类筛选、时间范围菜单与中英文自动回退](docs/screenshots/events-zh.webp)
+![Clean Feed 跨年历史搜索高亮与重大更新筛选](docs/screenshots/search-zh-en.webp)
+
+![Clean Feed 分类筛选、原生时间范围菜单与中英文自动回退](docs/screenshots/events-zh.webp)
 
 ![Clean Feed 好友动态标签页按类型聚合不同日期的好友截图](docs/screenshots/friends-zh.webp)
 
 ## 环境要求
 
-- Steam 桌面客户端（已实机验证：Windows 稳定版与 Beta 版）
+- Steam 桌面客户端（已实机验证：Windows）
 - [Millennium](https://steambrew.app/) **v3.4.0+**（已实机验证：v3.7.0）
 
 ## 安装与卸载
