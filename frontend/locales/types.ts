@@ -23,6 +23,7 @@ export interface Messages {
   friendsNoGamesCards: string;
   friendsNoMatches: string;
   friendsNoMatchesRecent: string;
+  friendsFilterUnavailable: string;
   friendsSearchOlder: string;
   friendsShowAll: string;
   searchPlaceholder: string;

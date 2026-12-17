@@ -40,6 +40,7 @@ import {
   MAX_FRIENDS_INITIAL_FETCHES,
   MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
   runWithFastFriendsDetails,
+  shouldRevealNativeFriendsFeed,
   STEAM_USER_NEWS_TYPE,
 } from "../frontend/steam/friendsActivity";
 import type { OfficialEvent } from "../frontend/types";
@@ -127,6 +128,7 @@ describe("multilingual fallback & UI locale", () => {
       expect(msg.endOfFeed(15)).toContain("15");
       expect(msg.friendsSearchOlder.trim().length).toBeGreaterThan(0);
       expect(msg.friendsNoMatchesRecent.trim().length).toBeGreaterThan(0);
+      expect(msg.friendsFilterUnavailable.trim().length).toBeGreaterThan(0);
       for (const cat of FRIEND_ACTIVITY_CATEGORIES) {
         expect(msg.friendsCategories[cat].trim().length).toBeGreaterThan(0);
       }
@@ -572,6 +574,56 @@ describe("friends activity classification & localization", () => {
 
     fiberRoot.current = staleRoot;
     expect(resolveCurrentFiber(staleChild)).toBe(staleChild);
+  });
+
+  test("shouldRevealNativeFriendsFeed fails closed when Steam activity exists but Fiber filter did not match", () => {
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: false,
+        initialLoading: false,
+        cachedDayCount: 5,
+        filterMatched: true,
+      })
+    ).toBe(false);
+
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: true,
+        cachedDayCount: 5,
+        filterMatched: true,
+      })
+    ).toBe(false);
+
+    // Fail-closed: Steam has cached activity days, yet Fiber matching failed -> keep native feed hidden.
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        cachedDayCount: 5,
+        filterMatched: false,
+      })
+    ).toBe(false);
+
+    // Normal matched case -> reveal filtered Friends feed.
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        cachedDayCount: 5,
+        filterMatched: true,
+      })
+    ).toBe(true);
+
+    // Truly empty game with zero cached days -> safe to reveal Steam's empty state / status composer.
+    expect(
+      shouldRevealNativeFriendsFeed({
+        showingFriends: true,
+        initialLoading: false,
+        cachedDayCount: 0,
+        filterMatched: false,
+      })
+    ).toBe(true);
   });
 
   test("sanitizeSettings upgrades v1.0 settings and rejects invalid defaultFriendsCategory", () => {

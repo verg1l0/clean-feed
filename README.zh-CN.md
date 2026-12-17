@@ -8,7 +8,7 @@
 
 ## 简介
 
-Steam 游戏详情页默认将官方公告、更新日志与好友成就、截图、评测和状态混排在一起，且缺乏搜索、筛选与防剧透隔离。Clean Feed 在游戏详情页原位对官方公告与好友动态进行分流整理，作为独立插件运行，不占用主题位，可与任意 Steam 皮肤共存。
+Steam 游戏详情页默认将官方公告、更新日志与好友成就、截图、评测和状态混排在一起，且缺乏搜索、筛选与防剧透隔离。Clean Feed 在游戏详情页原位对官方公告与好友动态进行分流整理，作为独立插件运行，不占用主题槽位。
 
 ## 主要特性
 
@@ -28,8 +28,8 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
   - 自动跟随 Steam 客户端全语种，支持语言回退（`简中 → 繁中 → 英文` / `繁中 → 简中 → 英文` / `当前语言 → 英文`）。
   - 在中文环境下提供可选的繁简字形自动转换（基于 `opencc-js`，保留地区译名、游戏专有名词与 BBCode 格式），并同步生效于 Steam 原生详情浮层。
   - 插件界面内置 10 种语言（`English`、`简体中文`、`繁體中文`、`Русский`、`日本語`、`한국어`、`Deutsch`、`Français`、`Español`、`Português (BR)`），其他语言自动回退英文；欢迎通过 PR 贡献更多语种翻译，模板见 [frontend/locales/en-US.ts](frontend/locales/en-US.ts)。
-- **皮肤兼容与抗更新**
-  - 不依赖易变的混淆 CSS 类名，通过结构定位动态区块，可与任意 Steam 主题搭配使用。
+- **结构定位与抗更新**
+  - 不依赖易变的混淆 CSS 类名，通过结构定位动态区块（已在 Steam 默认主题下实机验证）。
 
 ![Clean Feed 分类筛选、时间范围菜单与中英文自动回退](docs/screenshots/events-zh.webp)
 
@@ -42,33 +42,31 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
 
 ## 安装与卸载
 
-### 一键安装 / 更新（Windows PowerShell）
+### 手动安装（推荐）
 
-在 Windows 终端 / PowerShell 中粘贴运行（若未安装 Millennium，会征得确认后调用 `steambrew.app` 官方安装器；再次运行同一命令即可一键更新）：
-
-```powershell
-irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
-```
-
-脚本完全开源明文，运行前可直接审阅 [scripts/install.ps1](scripts/install.ps1)。如果手头已有 `clean-feed.star`，将它与 `install.ps1` 放在同一目录运行即可离线安装。
-
-### 手动安装
-
-1. 先安装 [Millennium](https://steambrew.app/) **v3.4.0+**，再前往 [最新 Release 页面](https://github.com/verg1l0/clean-feed/releases/latest) 下载 `clean-feed.star`，放入：
+1. 先安装 [Millennium](https://steambrew.app/) **v3.4.0+**，再前往 [最新 Release 页面](https://github.com/verg1l0/clean-feed/releases/latest) 下载带版本号的 `clean-feed.star`，放入：
    ```text
    <Steam安装目录>\millennium\plugins\clean-feed.star
    ```
 2. 重启 Steam，在 **Steam → Millennium → Plugins** 中启用 **Clean Feed**。
 
+### 一键安装 / 更新脚本（可选，Windows PowerShell）
+
+如果希望自动完成安装，可使用明文脚本 [scripts/install.ps1](scripts/install.ps1)：它会自动下载最新 Release 的 `clean-feed.star`、在 `millennium\config\config.json` 中启用插件，并在未安装 Millennium 时经确认启动官方 `MillenniumInstaller-Windows.exe`（运行前建议先审阅脚本内容）：
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
+```
+
+再次运行同一命令即可一键更新；若手头已有 `clean-feed.star`，将它与 `install.ps1` 放在同一目录运行即可离线安装。
+
 ### 卸载
 
-在 PowerShell 中运行以下命令即可彻底移除 Clean Feed（不触碰其他插件或皮肤；最后可按需选择是否同时运行 Millennium 官方卸载脚本）：
+直接手动删除 `<Steam安装目录>\millennium\plugins\clean-feed.star` 并重启 Steam；或在 PowerShell 中运行 [scripts/uninstall.ps1](scripts/uninstall.ps1)（不触碰其他插件与配置，最后可按需选择是否启动 Millennium 官方卸载程序）：
 
 ```powershell
 irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/uninstall.ps1 | iex
 ```
-
-也可以直接手动删除 `<Steam安装目录>\millennium\plugins\clean-feed.star` 并重启 Steam。
 
 ## 开发与源码构建
 

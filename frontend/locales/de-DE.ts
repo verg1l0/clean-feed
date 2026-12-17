@@ -19,6 +19,8 @@ export const DE_DE: Messages = {
   friendsNoMatches: "Noch keine Freundesaktivitäten in dieser Kategorie.",
   friendsNoMatchesRecent:
     "Keine passenden Aktivitäten im aktuellen Verlauf. Suche ältere Einträge oder wechsle die Kategorie.",
+  friendsFilterUnavailable:
+    "Das Freunde-Layout dieser Steam-Version konnte nicht gefiltert werden und bleibt zum Schutz vor ungefilterten Inhalten ausgeblendet.",
   friendsSearchOlder: "Ältere durchsuchen",
   friendsShowAll: "Alle anzeigen",
   searchPlaceholder: "Titel oder Patchnotes durchsuchen…",

@@ -19,6 +19,8 @@ export const KO_KR: Messages = {
   friendsNoMatches: "이 카테고리에는 아직 친구 활동이 없습니다.",
   friendsNoMatchesRecent:
     "최근 기록에 일치하는 활동이 없습니다. 이전 기록을 검색하거나 다른 카테고리로 전환하세요.",
+  friendsFilterUnavailable:
+    "이 Steam 버전의 친구 활동 구조를 인식할 수 없어 필터링되지 않은 콘텐츠가 표시되지 않도록 숨겼습니다.",
   friendsSearchOlder: "이전 기록 검색",
   friendsShowAll: "전체 보기",
   searchPlaceholder: "제목 또는 패치 노트 검색…",

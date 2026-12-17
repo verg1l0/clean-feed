@@ -19,6 +19,8 @@ export const JA_JP: Messages = {
   friendsNoMatches: "このカテゴリにはまだフレンドのアクティビティがありません。",
   friendsNoMatchesRecent:
     "最近の履歴には該当するアクティビティがありません。さらに過去を検索するかカテゴリを切り替えてください。",
+  friendsFilterUnavailable:
+    "この Steam バージョンではフレンド欄の構造を識別できないため、未フィルタ表示を防ぐため非表示にしています。",
   friendsSearchOlder: "過去の履歴を検索",
   friendsShowAll: "すべて表示",
   searchPlaceholder: "タイトルやパッチノートを検索…",

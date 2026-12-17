@@ -19,6 +19,8 @@ export const FR_FR: Messages = {
   friendsNoMatches: "Aucune activité d'amis dans cette catégorie pour le moment.",
   friendsNoMatchesRecent:
     "Aucune activité correspondante récemment. Cherchez plus loin dans l'historique ou changez de catégorie.",
+  friendsFilterUnavailable:
+    "Impossible de filtrer la structure du flux Amis dans cette version de Steam ; l'affichage reste masqué par sécurité.",
   friendsSearchOlder: "Chercher plus tôt",
   friendsShowAll: "Tout afficher",
   searchPlaceholder: "Rechercher dans les titres ou notes de patch…",

@@ -11,6 +11,7 @@ import {
   isFriendHistoryPastAgeLimit,
   MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
   refreshNativeFriendsActivity,
+  shouldRevealNativeFriendsFeed,
   type FriendsFilterSummary,
   type NativeFriendsMeta,
 } from "./friendsActivity";
@@ -36,6 +37,7 @@ function areFriendsSummariesEqual(a: FriendsFilterSummary, b: FriendsFilterSumma
     a.hiddenOfficialCount === b.hiddenOfficialCount &&
     a.renderedDayCount === b.renderedDayCount &&
     a.visibleDayCount === b.visibleDayCount &&
+    a.filterMatched === b.filterMatched &&
     a.counts.all === b.counts.all &&
     a.counts.achievements === b.counts.achievements &&
     a.counts.media === b.counts.media &&
@@ -68,6 +70,7 @@ export interface UseFriendsActivityResult {
   initialLoading: boolean;
   loading: boolean;
   canLoadMore: boolean;
+  filterDegraded: boolean;
   showEmptyBox: boolean;
   refresh: () => Promise<void>;
   searchOlder: () => Promise<void>;
@@ -95,16 +98,20 @@ export function useFriendsActivity({
   const [exhausted, setExhausted] = useState(false);
   const [initialLoading, setInitialLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [cachedDayCount, setCachedDayCount] = useState(0);
 
   const tokenRef = useRef(0);
   const categoryRef = useRef<FriendActivityCategory>(defaultCategory);
   const defaultCategoryRef = useRef<FriendActivityCategory>(defaultCategory);
   const exhaustedRef = useRef(false);
   const loadingRef = useRef(false);
+  const initialLoadingRef = useRef(false);
+  const showingFriendsRef = useRef(showingFriends);
   const hydratedAppRef = useRef<number | null>(null);
 
   categoryRef.current = category;
   defaultCategoryRef.current = defaultCategory;
+  showingFriendsRef.current = showingFriends;
 
   // Reset per-game Friends state when switching apps.
   useEffect(() => {
@@ -115,8 +122,10 @@ export function useFriendsActivity({
     setExhausted(false);
     setInitialLoading(false);
     setLoading(false);
+    setCachedDayCount(0);
     exhaustedRef.current = false;
     loadingRef.current = false;
+    initialLoadingRef.current = false;
     hydratedAppRef.current = null;
     onShowNativeActivityChange(false);
 
@@ -175,9 +184,18 @@ export function useFriendsActivity({
 
       setSummary((prev) => (areFriendsSummariesEqual(prev, nextSummary) ? prev : nextSummary));
       setHasMore(meta.hasMoreHistory);
+      setCachedDayCount(meta.cachedDayCount);
+      onShowNativeActivityChange(
+        shouldRevealNativeFriendsFeed({
+          showingFriends: showingFriendsRef.current,
+          initialLoading: initialLoadingRef.current,
+          cachedDayCount: meta.cachedDayCount,
+          filterMatched: nextSummary.filterMatched,
+        })
+      );
       return { summary: nextSummary, meta };
     },
-    [appid, ownerDoc, nativeActivityEl]
+    [appid, ownerDoc, nativeActivityEl, onShowNativeActivityChange]
   );
 
   // Instant zero-latency category re-filtering without triggering network fetches.
@@ -191,6 +209,7 @@ export function useFriendsActivity({
     if (!showingFriends || !nativeActivityEl) {
       tokenRef.current += 1;
       loadingRef.current = false;
+      initialLoadingRef.current = false;
       setInitialLoading(false);
       setLoading(false);
       clearFriendsActivityFilters(nativeActivityEl);
@@ -381,25 +400,40 @@ export function useFriendsActivity({
       nowSeconds: Math.floor(Date.now() / 1000),
     });
 
+    const revealIfSafe = (meta: NativeFriendsMeta, nextSummary: FriendsFilterSummary) => {
+      onShowNativeActivityChange(
+        shouldRevealNativeFriendsFeed({
+          showingFriends: true,
+          initialLoading: initialLoadingRef.current,
+          cachedDayCount: meta.cachedDayCount,
+          filterMatched: nextSummary.filterMatched,
+        })
+      );
+    };
+
     if (!needsInitialLoad) {
-      // Returning to an already-hydrated Friends tab: preserve exhausted state and reveal immediately.
+      // Returning to an already-hydrated Friends tab: preserve exhausted state and reveal if filter matched.
+      initialLoadingRef.current = false;
       setInitialLoading(false);
-      onShowNativeActivityChange(true);
+      revealIfSafe(initialCheck.meta, initialCheck.summary);
     } else if (initialCheck.meta.cachedDayCount > 0 && immediateDecision.action === "done") {
       exhaustedRef.current = immediateDecision.exhausted;
       setExhausted(immediateDecision.exhausted);
       hydratedAppRef.current = appid;
+      initialLoadingRef.current = false;
       setInitialLoading(false);
-      onShowNativeActivityChange(true);
+      revealIfSafe(initialCheck.meta, initialCheck.summary);
     } else {
       const hasCachedCards = initialCheck.meta.cachedDayCount > 0;
       loadingRef.current = true;
       setLoading(true);
       if (hasCachedCards) {
-        // Reveal preloaded cache at 0ms while fast-filling older batches in the background.
+        // Reveal preloaded cache at 0ms (if filter matched) while fast-filling older batches.
+        initialLoadingRef.current = false;
         setInitialLoading(false);
-        onShowNativeActivityChange(true);
+        revealIfSafe(initialCheck.meta, initialCheck.summary);
       } else {
+        initialLoadingRef.current = true;
         setInitialLoading(true);
         onShowNativeActivityChange(false);
       }
@@ -470,10 +504,10 @@ export function useFriendsActivity({
           if (token === tokenRef.current) {
             hydratedAppRef.current = appid;
             loadingRef.current = false;
-            syncDom(true);
+            initialLoadingRef.current = false;
             setLoading(false);
             setInitialLoading(false);
-            onShowNativeActivityChange(true);
+            syncDom(true);
           }
         }
       })();
@@ -578,9 +612,12 @@ export function useFriendsActivity({
   }, [appid, ownerDoc, nativeActivityEl, syncDom]);
 
   const canLoadMore = hasMore && !exhausted;
+  const filterDegraded =
+    !initialLoading && !loading && cachedDayCount > 0 && !summary.filterMatched;
   const showEmptyBox =
     !initialLoading &&
     !loading &&
+    !filterDegraded &&
     summary.visibleCount === 0 &&
     ((category !== "all" && summary.counts.all > 0) || summary.hiddenOfficialCount > 0);
 
@@ -591,6 +628,7 @@ export function useFriendsActivity({
     initialLoading,
     loading,
     canLoadMore,
+    filterDegraded,
     showEmptyBox,
     refresh,
     searchOlder,

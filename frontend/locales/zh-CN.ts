@@ -17,6 +17,7 @@ export const ZH_CN: Messages = {
   friendsNoGamesCards: "暂无入库、游玩或卡牌记录，可点击上方分类查看成就、截图或评测。",
   friendsNoMatches: "当前分类下暂时没有好友动态，可切换其他分类查看。",
   friendsNoMatchesRecent: "近期记录中暂无此分类动态，可继续往更早查找或切换其他分类。",
+  friendsFilterUnavailable: "暂无法识别当前 Steam 版本的好友动态结构，已保持隐藏以避免展示未筛选内容。",
   friendsSearchOlder: "查找更早记录",
   friendsShowAll: "查看全部",
   searchPlaceholder: "搜索标题或正文关键词…",

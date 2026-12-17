@@ -110,6 +110,7 @@ export interface FriendsFilterSummary {
   hiddenOfficialCount: number;
   renderedDayCount: number;
   visibleDayCount: number;
+  filterMatched: boolean;
   nDaysToDisplay: number | null;
   setDaysToDisplay: ((days: number) => void) | null;
 }
@@ -121,9 +122,33 @@ export function createEmptyFriendsSummary(): FriendsFilterSummary {
     hiddenOfficialCount: 0,
     renderedDayCount: 0,
     visibleDayCount: 0,
+    filterMatched: false,
     nDaysToDisplay: null,
     setDaysToDisplay: null,
   };
+}
+
+export interface FriendsRevealInput {
+  showingFriends: boolean;
+  initialLoading: boolean;
+  cachedDayCount: number;
+  filterMatched: boolean;
+}
+
+/**
+ * Fail-closed gate for revealing Steam's native activity container in the Friends tab.
+ * If Steam's store has activity days (`cachedDayCount > 0`) but our Fiber filter failed
+ * to match any day group or event card, keep the native container hidden so unfiltered
+ * official announcements or potentially spoilery friend activity are never exposed.
+ */
+export function shouldRevealNativeFriendsFeed(input: FriendsRevealInput): boolean {
+  if (!input.showingFriends || input.initialLoading) {
+    return false;
+  }
+  if (input.cachedDayCount > 0 && !input.filterMatched) {
+    return false;
+  }
+  return true;
 }
 
 interface SteamActivityEventDetailLike extends NativeActivityEventLike {
@@ -617,6 +642,7 @@ export function applyFriendsActivityFilter(
     hiddenOfficialCount,
     renderedDayCount: dayEls.length,
     visibleDayCount,
+    filterMatched: dayEls.length > 0 || cardAssignments.length > 0,
     nDaysToDisplay,
     setDaysToDisplay,
   };

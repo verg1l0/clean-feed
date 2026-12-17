@@ -493,6 +493,21 @@ export function OfficialFeed({
             </div>
           )}
 
+          {friends.filterDegraded && (
+            <div className="oac-state-box">
+              <div className="oac-state-title">{messages.friendsFilterUnavailable}</div>
+              <div className="oac-state-actions">
+                <button
+                  type="button"
+                  className="oac-btn oac-btn-primary"
+                  onClick={() => setActiveTab("official")}
+                >
+                  {messages.sectionTitle}
+                </button>
+              </div>
+            </div>
+          )}
+
           {friends.showEmptyBox && (
             <div className="oac-state-box">
               <div className="oac-state-title">

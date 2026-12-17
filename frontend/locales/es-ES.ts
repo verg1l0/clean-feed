@@ -19,6 +19,8 @@ export const ES_ES: Messages = {
   friendsNoMatches: "Aún no hay actividad de amigos en esta categoría.",
   friendsNoMatchesRecent:
     "No hay actividad coincidente recientemente. Busca en el historial anterior o cambia de categoría.",
+  friendsFilterUnavailable:
+    "No se pudo filtrar el diseño de actividad de amigos en esta versión de Steam; permanece oculto para evitar contenido sin filtrar.",
   friendsSearchOlder: "Buscar antes",
   friendsShowAll: "Mostrar todo",
   searchPlaceholder: "Buscar títulos o notas de parche…",

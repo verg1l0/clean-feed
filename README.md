@@ -8,7 +8,7 @@ A **Steam Millennium (v3.4+)** plugin that separates the Steam Library game deta
 
 ## Overview
 
-Steam's game detail page mixes developer announcements and patch notes together with friend achievements, screenshots, reviews, and status updates—without search, filtering, or spoiler separation. Clean Feed organizes them cleanly in place as a standalone Millennium plugin, so it works alongside any Steam skin.
+Steam's game detail page mixes developer announcements and patch notes together with friend achievements, screenshots, reviews, and status updates—without search, filtering, or spoiler separation. Clean Feed organizes them cleanly in place as a standalone Millennium plugin without occupying a theme slot.
 
 ## Features
 
@@ -28,8 +28,8 @@ Steam's game detail page mixes developer announcements and patch notes together 
   - Follows your Steam client language with automatic fallbacks (`zh-CN → zh-TW → en`, `zh-TW → zh-CN → en`, or `<language> → en`).
   - Optional Traditional ↔ Simplified Chinese script conversion (via `opencc-js`, preserving regional game terminology and BBCode) synced into Steam's native event overlay on Chinese locales.
   - Plugin interface available in 10 languages (`English`, `简体中文`, `繁體中文`, `Русский`, `日本語`, `한국어`, `Deutsch`, `Français`, `Español`, `Português (BR)`), with English fallback for other Steam languages. Community translation PRs are welcome—see [frontend/locales/en-US.ts](frontend/locales/en-US.ts).
-- **Skin-Friendly & Update-Resilient**
-  - Compatible with any Steam theme and locates Library sections structurally rather than relying on hashed CSS class names.
+- **Update-Resilient**
+  - Locates Library sections structurally rather than relying on hashed CSS class names (verified on the default Steam theme).
 
 ![Clean Feed category and time range filtering inside Steam Library](docs/screenshots/events-en.webp)
 
@@ -42,33 +42,31 @@ Steam's game detail page mixes developer announcements and patch notes together 
 
 ## Installation
 
-### Quick Install / Update (Windows PowerShell)
+### Manual Install (Recommended)
 
-Run in Windows PowerShell (also checks for Millennium and offers to run the official installer from `steambrew.app` if not installed yet):
-
-```powershell
-irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
-```
-
-Re-run the same command anytime to update to the latest release. You can inspect [scripts/install.ps1](scripts/install.ps1) directly before running.
-
-### Manual Install
-
-1. Install [Millennium](https://steambrew.app/) **v3.4.0+**, then download `clean-feed.star` from the [Latest Release](https://github.com/verg1l0/clean-feed/releases/latest) and place it in:
+1. Install [Millennium](https://steambrew.app/) **v3.4.0+**, then download the versioned `clean-feed.star` package from the [Latest Release](https://github.com/verg1l0/clean-feed/releases/latest) and place it in:
    ```text
    <Steam Directory>/millennium/plugins/clean-feed.star
    ```
 2. Restart Steam and enable **Clean Feed** under **Steam → Millennium → Plugins**.
 
+### Quick Install / Update Script (Optional, Windows PowerShell)
+
+If you prefer an automated Windows setup, [scripts/install.ps1](scripts/install.ps1) downloads the latest release `.star`, enables `"clean-feed"` in `millennium/config/config.json`, and offers to launch the official `MillenniumInstaller-Windows.exe` if Millennium is not installed yet (review the script before running):
+
+```powershell
+irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/install.ps1 | iex
+```
+
+Re-run the same command anytime to update to the latest release, or place `clean-feed.star` next to `install.ps1` to install offline.
+
 ### Uninstall
 
-Run in Windows PowerShell to remove Clean Feed (leaves Millennium and your other plugins untouched, with an optional prompt to run Millennium's official uninstaller):
+Delete `<Steam Directory>/millennium/plugins/clean-feed.star` and restart Steam, or run [scripts/uninstall.ps1](scripts/uninstall.ps1) in Windows PowerShell (leaves Millennium and your other plugins untouched, with an optional prompt to launch Millennium's official uninstaller):
 
 ```powershell
 irm https://raw.githubusercontent.com/verg1l0/clean-feed/main/scripts/uninstall.ps1 | iex
 ```
-
-Or manually delete `<Steam Directory>/millennium/plugins/clean-feed.star` and restart Steam.
 
 ## Development & Building from Source
 

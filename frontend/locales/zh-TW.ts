@@ -17,6 +17,7 @@ export const ZH_TW: Messages = {
   friendsNoGamesCards: "目前沒有入庫、遊玩或卡片紀錄，可點擊上方分類檢視成就、螢幕擷圖或評論。",
   friendsNoMatches: "目前分類下沒有好友動態，可切換其他分類檢視。",
   friendsNoMatchesRecent: "近期紀錄中目前沒有此分類動態，可繼續往更早尋找或切換其他分類。",
+  friendsFilterUnavailable: "目前無法辨識此 Steam 版本的好友動態結構，已保持隱藏以避免顯示未篩選內容。",
   friendsSearchOlder: "尋找更早紀錄",
   friendsShowAll: "檢視全部",
   searchPlaceholder: "搜尋標題或內文關鍵字…",

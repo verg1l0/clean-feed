@@ -27,6 +27,8 @@ export const EN_US: Messages = {
   friendsNoMatches: "No friend activity in this category yet.",
   friendsNoMatchesRecent:
     "No matching friend activity in recent history. Search older activity or switch categories.",
+  friendsFilterUnavailable:
+    "Unable to filter Steam's Friends activity layout in this client version. Kept hidden to prevent unfiltered content.",
   friendsSearchOlder: "Search older activity",
   friendsShowAll: "Show all",
   searchPlaceholder: "Search titles or patch notes…",
