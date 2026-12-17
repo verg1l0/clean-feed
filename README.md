@@ -4,6 +4,8 @@ English | [简体中文](README.zh-CN.md)
 
 A **Steam Millennium (v3.4+)** plugin that replaces the Steam Library game detail page's mixed friend activity feed with a clean, searchable, filterable official-only updates feed.
 
+![Clean Feed search and category filtering inside Steam Library](docs/screenshots/search-en.webp)
+
 ## Why Clean Feed?
 
 Steam's game detail page mixes official announcements and patch notes with friend achievements, screenshots, and status posts—and provides no search or category/time filtering. Clean Feed replaces that feed directly in place, and because it runs as a Millennium plugin rather than a theme, it works alongside any Steam skin.
@@ -23,6 +25,8 @@ Steam's game detail page mixes official announcements and patch notes with frien
   - For Chinese Steam locales, includes optional character-level Traditional ↔ Simplified Chinese conversion (`opencc-js`, preserving proper nouns and BBCode links/media) synced directly into Steam's native event overlay.
   - Plugin UI localized in English, Simplified Chinese, and Traditional Chinese.
 - **Update-resilient**: Locates Steam Library sections structurally via React Fiber metadata instead of hardcoded obfuscated CSS class names.
+
+![Clean Feed category and time range filtering inside Steam Library](docs/screenshots/events-en.webp)
 
 ## Requirements
 
