@@ -4,9 +4,9 @@
 .DESCRIPTION
   Transparent installer/updater for Clean Feed (https://github.com/verg1l0/clean-feed):
   1. Locates your Steam installation via the Windows registry.
-  2. Checks for Millennium and, with your confirmation, downloads and launches the official MillenniumInstaller-Windows.exe from https://github.com/SteamClientHomebrew/Installer.
-  3. Installs clean-feed.star from a local file (if provided or next to this script) or the latest GitHub Release.
-  4. Enables "clean-feed" in Millennium's config.json (creating a minimal config that Millennium merges with its defaults on first launch).
+  2. Installs clean-feed.star from a local file (if provided or next to this script) or the latest GitHub Release.
+  3. Enables "clean-feed" in Millennium's config.json (creating a minimal config that Millennium merges with its defaults on first launch).
+  4. If Millennium is not installed yet, downloads and launches the official MillenniumInstaller-Windows.exe so Clean Feed is already enabled when Steam starts.
 #>
 param(
   [string]$FilePath = "",
@@ -103,29 +103,15 @@ Write-Host "=== Clean Feed Installer ===" -ForegroundColor Cyan
 $steamRoot = Find-SteamDirectory $SteamDir
 Write-Host "Steam directory: $steamRoot"
 
-if (-not (Test-MillenniumInstalled $steamRoot)) {
+$needsMillennium = -not (Test-MillenniumInstalled $steamRoot)
+if ($needsMillennium) {
   Write-Host ""
   Write-Host "Millennium (open-source Steam plugin framework, https://steambrew.app) is not installed yet." -ForegroundColor Yellow
-  $answer = Read-Host "Download and launch the official MillenniumInstaller-Windows.exe now? [Y/n]"
+  $answer = Read-Host "Install Clean Feed and launch the official MillenniumInstaller-Windows.exe? [Y/n]"
   if ($answer -match '^(n|no)$') {
     Write-Host "Cancelled. Install Millennium from https://steambrew.app first, then re-run this script."
     return
   }
-  $installerExe = Join-Path $env:TEMP "MillenniumInstaller-Windows.exe"
-  try {
-    Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
-    Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
-    Write-Host "Launching Millennium Installer. Complete setup (you can uncheck Launch Steam) to continue installing Clean Feed..." -ForegroundColor Cyan
-    $proc = Start-Process -FilePath $installerExe -PassThru
-    if ($proc) { $proc.WaitForExit() }
-  } finally {
-    if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
-  }
-  if (-not (Test-MillenniumInstalled $steamRoot)) {
-    Write-Host "Millennium installation was not detected. Finish installing Millennium and re-run this script." -ForegroundColor Yellow
-    return
-  }
-  Write-Host "Millennium installed." -ForegroundColor Green
 } else {
   Write-Host "Millennium detected." -ForegroundColor Green
 }
@@ -171,11 +157,31 @@ if ($localCandidate) {
 $configPath = Join-Path $steamRoot "millennium\config\config.json"
 $enabled = Enable-PluginInConfig $configPath $PluginId
 
-Write-Host ""
 Write-Host "Clean Feed installed -> $targetFile" -ForegroundColor Green
-if ($enabled) {
-  Write-Host "Enabled automatically in Millennium config. Restart Steam to apply." -ForegroundColor Green
+
+if ($needsMillennium) {
+  $installerExe = Join-Path $env:TEMP "MillenniumInstaller-Windows.exe"
+  try {
+    Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
+    Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
+    Write-Host "Launching Millennium Installer. Complete setup to finish; Clean Feed will be enabled automatically when Steam starts." -ForegroundColor Cyan
+    $proc = Start-Process -FilePath $installerExe -PassThru
+    if ($proc) { $proc.WaitForExit() }
+  } finally {
+    if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
+  }
+  if (-not (Test-MillenniumInstalled $steamRoot)) {
+    Write-Host "Millennium installation was not detected. Finish installing Millennium to activate Clean Feed." -ForegroundColor Yellow
+    return
+  }
+  Write-Host ""
+  Write-Host "All set! Clean Feed is installed and enabled." -ForegroundColor Green
 } else {
-  Write-Host "Restart Steam, then enable Clean Feed under Steam -> Millennium -> Plugins." -ForegroundColor Yellow
+  Write-Host ""
+  if ($enabled) {
+    Write-Host "Enabled automatically in Millennium config. Restart Steam to apply." -ForegroundColor Green
+  } else {
+    Write-Host "Restart Steam, then enable Clean Feed under Steam -> Millennium -> Plugins." -ForegroundColor Yellow
+  }
 }
 Write-Host ""
