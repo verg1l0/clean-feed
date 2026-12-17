@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from "react";
+import { DialogButton, DialogButtonPrimary } from "@steambrew/client";
 import { formatEventDate, getEventDisplayLabel, type Messages } from "../i18n";
 import { openInSteamNewsHub } from "../steam/context";
 import { decodeHtmlEntities, resolveBodyMediaUrls } from "../steam/eventsApi";
@@ -149,46 +150,42 @@ export function EventDetailModal({
       <div className="oac-modal" role="dialog" aria-modal="true">
         <div className="oac-modal-bar">
           <div className="oac-modal-nav">
-            <button type="button" className="oac-btn" onClick={onClose}>
+            <DialogButton className="oac-dialog-btn" onClick={onClose}>
               ← {messages.backToFeed}
-            </button>
-            <button
-              type="button"
-              className="oac-btn"
+            </DialogButton>
+            <DialogButton
+              className="oac-dialog-btn"
               disabled={currentIndex <= 0}
               onClick={() => onSelectIndex(currentIndex - 1)}
             >
               {messages.prevEvent}
-            </button>
-            <button
-              type="button"
-              className="oac-btn"
+            </DialogButton>
+            <DialogButton
+              className="oac-dialog-btn"
               disabled={currentIndex >= events.length - 1}
               onClick={() => onSelectIndex(currentIndex + 1)}
             >
               {messages.nextEvent}
-            </button>
+            </DialogButton>
             <span className="oac-modal-index">
               {currentIndex + 1} / {events.length}
             </span>
           </div>
 
           <div className="oac-modal-nav">
-            <button
-              type="button"
-              className="oac-btn oac-btn-primary"
+            <DialogButtonPrimary
+              className="oac-dialog-btn"
               onClick={() => openInSteamNewsHub(event, ownerDoc)}
             >
               {messages.openInNewsHub} ↗
-            </button>
-            <button
-              type="button"
-              className="oac-btn"
+            </DialogButtonPrimary>
+            <DialogButton
+              className="oac-dialog-btn"
               onClick={onClose}
               aria-label={messages.backToFeed}
             >
               ×
-            </button>
+            </DialogButton>
           </div>
         </div>
 

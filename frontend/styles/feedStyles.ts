@@ -126,33 +126,14 @@ const FEED_CSS = `
   gap: 6px;
 }
 
-.oac-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
-  background: rgba(103, 112, 123, 0.16);
-  color: #b8c4d0;
+button.DialogButton.oac-header-btn {
+  width: auto;
+  margin: 0;
+  padding: 0 10px;
   font-size: 12px;
+  line-height: 26px;
   white-space: nowrap;
   flex-shrink: 0;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.oac-icon-btn:hover:not(:disabled) {
-  background: rgba(102, 192, 244, 0.18);
-  border-color: rgba(102, 192, 244, 0.35);
-  color: #ffffff;
-}
-
-.oac-icon-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .oac-toolbar {
@@ -409,35 +390,14 @@ const FEED_CSS = `
   margin-top: 14px;
 }
 
-.oac-btn {
-  height: 32px;
+button.DialogButton.oac-dialog-btn {
+  width: auto;
+  margin: 0;
   padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-  background: rgba(103, 112, 123, 0.24);
-  color: #e4eaef;
   font-size: 13px;
-  font-family: inherit;
+  line-height: 32px;
   white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.oac-btn:hover:not(:disabled) {
-  background: rgba(102, 192, 244, 0.26);
-  border-color: rgba(102, 192, 244, 0.45);
-  color: #ffffff;
-}
-
-.oac-btn-primary {
-  background: rgba(102, 192, 244, 0.22);
-  border-color: rgba(102, 192, 244, 0.42);
-  color: #d8f0ff;
-}
-
-.oac-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
+  flex-shrink: 0;
 }
 
 .oac-footer {
@@ -489,6 +449,7 @@ const FEED_CSS = `
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   font-family: "Motiva Sans", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
   color: #dfe3e6;
 }
 

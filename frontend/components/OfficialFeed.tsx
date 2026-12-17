@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Dropdown, TextField, type SingleDropdownOption } from "@steambrew/client";
+import {
+  DialogButton,
+  DialogButtonPrimary,
+  Dropdown,
+  TextField,
+  type SingleDropdownOption,
+} from "@steambrew/client";
 import { getMessages } from "../i18n";
 import { getSettings, subscribeSettings } from "../settings";
 import {
@@ -454,22 +460,20 @@ export function OfficialFeed({
           )}
         <div className="oac-header-rule" />
         <div className="oac-header-actions">
-          <button
-            type="button"
-            className="oac-icon-btn"
+          <DialogButton
+            className="oac-header-btn"
             disabled={effectiveTab === "official" ? cache.loading : friends.loading}
             onClick={effectiveTab === "official" ? handleRefresh : friends.refresh}
             title={messages.refresh}
           >
             ↻ {messages.refresh}
-          </button>
-          <button
-            type="button"
-            className="oac-icon-btn"
+          </DialogButton>
+          <DialogButton
+            className="oac-header-btn"
             onClick={() => setFilter({ collapsed: !filter.collapsed })}
           >
             {filter.collapsed ? messages.expand : messages.collapse}
-          </button>
+          </DialogButton>
         </div>
       </div>
 
@@ -513,13 +517,12 @@ export function OfficialFeed({
             <div className="oac-state-box">
               <div className="oac-state-title">{messages.friendsFilterUnavailable}</div>
               <div className="oac-state-actions">
-                <button
-                  type="button"
-                  className="oac-btn oac-btn-primary"
+                <DialogButtonPrimary
+                  className="oac-dialog-btn"
                   onClick={() => setActiveTab("official")}
                 >
                   {messages.sectionTitle}
-                </button>
+                </DialogButtonPrimary>
               </div>
             </div>
           )}
@@ -539,22 +542,20 @@ export function OfficialFeed({
                 (friends.category !== "all" && friends.summary.counts.all > 0)) && (
                 <div className="oac-state-actions">
                   {friends.canLoadMore && (
-                    <button
-                      type="button"
-                      className="oac-btn oac-btn-primary"
+                    <DialogButtonPrimary
+                      className="oac-dialog-btn"
                       onClick={() => void friends.searchOlder()}
                     >
                       {messages.friendsSearchOlder}
-                    </button>
+                    </DialogButtonPrimary>
                   )}
                   {friends.category !== "all" && friends.summary.counts.all > 0 && (
-                    <button
-                      type="button"
-                      className="oac-btn"
+                    <DialogButton
+                      className="oac-dialog-btn"
                       onClick={() => friends.setCategory("all")}
                     >
                       {messages.friendsShowAll}
-                    </button>
+                    </DialogButton>
                   )}
                 </div>
               )}
@@ -621,13 +622,12 @@ export function OfficialFeed({
               <div className="oac-state-title">{messages.errorTitle}</div>
               <div className="oac-state-hint">{cache.error}</div>
               <div className="oac-state-actions">
-                <button
-                  type="button"
-                  className="oac-btn oac-btn-primary"
+                <DialogButtonPrimary
+                  className="oac-dialog-btn"
                   onClick={handleRefresh}
                 >
                   {messages.retry}
-                </button>
+                </DialogButtonPrimary>
               </div>
             </div>
           ) : cache.items.length === 0 ? (
@@ -649,9 +649,8 @@ export function OfficialFeed({
                         </div>
                       )}
                       <div className="oac-state-actions">
-                        <button
-                          type="button"
-                          className="oac-btn"
+                        <DialogButton
+                          className="oac-dialog-btn"
                           onClick={() =>
                             setFilter({
                               query: DEFAULT_FILTER_STATE.query,
@@ -661,15 +660,14 @@ export function OfficialFeed({
                           }
                         >
                           {messages.resetFilters}
-                        </button>
+                        </DialogButton>
                         {cache.hasMore && (
-                          <button
-                            type="button"
-                            className="oac-btn oac-btn-primary"
+                          <DialogButtonPrimary
+                            className="oac-dialog-btn"
                             onClick={handleManualLoadMore}
                           >
                             {messages.continueSearchOlder(cache.items.length)}
-                          </button>
+                          </DialogButtonPrimary>
                         )}
                       </div>
                     </>
@@ -692,13 +690,12 @@ export function OfficialFeed({
 
               <div className="oac-footer">
                 {cache.error ? (
-                  <button
-                    type="button"
-                    className="oac-btn"
+                  <DialogButton
+                    className="oac-dialog-btn"
                     onClick={handleManualLoadMore}
                   >
                     {messages.retry}
-                  </button>
+                  </DialogButton>
                 ) : (
                   <>
                     {isWorking && filteredEvents.length > 0 && (
@@ -711,13 +708,12 @@ export function OfficialFeed({
                     {cache.hasMore ? (
                       <>
                         {pausedByBudget && !isWorking && filteredEvents.length > 0 && (
-                          <button
-                            type="button"
-                            className="oac-btn"
+                          <DialogButton
+                            className="oac-dialog-btn"
                             onClick={handleManualLoadMore}
                           >
                             {messages.continueSearchOlder(cache.items.length)}
-                          </button>
+                          </DialogButton>
                         )}
                         <div ref={sentinelRef} className="oac-sentinel" aria-hidden="true" />
                       </>
