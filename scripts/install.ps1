@@ -4,7 +4,7 @@
 .DESCRIPTION
   Transparent installer/updater for Clean Feed (https://github.com/verg1l0/clean-feed):
   1. Locates your Steam installation via the Windows registry.
-  2. Checks for Millennium and, with your confirmation, runs the official installer from https://steambrew.app/install.ps1.
+  2. Checks for Millennium and, with your confirmation, downloads and launches the official MillenniumInstaller-Windows.exe from https://github.com/SteamClientHomebrew/Installer.
   3. Installs clean-feed.star from a local file (if provided or next to this script) or the latest GitHub Release.
   4. Enables "clean-feed" in Millennium's config.json if it already exists.
 #>
@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $PluginId = "clean-feed"
 $ReleaseUrl = "https://github.com/verg1l0/clean-feed/releases/latest/download/clean-feed.star"
-$MillenniumInstallUrl = "https://steambrew.app/install.ps1"
+$MillenniumInstallerUrl = "https://github.com/SteamClientHomebrew/Installer/releases/latest/download/MillenniumInstaller-Windows.exe"
 
 function Find-SteamDirectory([string]$Override) {
   if ($Override -and (Test-Path (Join-Path $Override "steam.exe"))) {
@@ -62,6 +62,7 @@ function Find-SteamDirectory([string]$Override) {
 
 function Test-MillenniumInstalled([string]$SteamRoot) {
   return (Test-Path (Join-Path $SteamRoot "millennium\bin")) -or
+         (Test-Path (Join-Path $SteamRoot "wsock32.dll")) -or
          (Test-Path (Join-Path $SteamRoot "millennium\config\config.json")) -or
          (Test-Path (Join-Path $SteamRoot "millennium.dll"))
 }
@@ -99,14 +100,25 @@ Write-Host "Steam directory: $steamRoot"
 if (-not (Test-MillenniumInstalled $steamRoot)) {
   Write-Host ""
   Write-Host "Millennium (open-source Steam plugin framework, https://steambrew.app) is not installed yet." -ForegroundColor Yellow
-  $answer = Read-Host "Run Millennium's official installer now? [Y/n]"
+  $answer = Read-Host "Download and launch the official MillenniumInstaller-Windows.exe now? [Y/n]"
   if ($answer -match '^(n|no)$') {
     Write-Host "Cancelled. Install Millennium from https://steambrew.app first, then re-run this script."
     return
   }
-  Write-Host "Running official Millennium installer..." -ForegroundColor Cyan
-  $millenniumScript = (Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallUrl).Content
-  & ([scriptblock]::Create($millenniumScript))
+  $installerExe = Join-Path $env:TEMP "MillenniumInstaller-Windows.exe"
+  try {
+    Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
+    Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
+    Write-Host "Launching Millennium Installer. Complete the setup window to continue installing Clean Feed..." -ForegroundColor Cyan
+    Start-Process -FilePath $installerExe -Wait
+  } finally {
+    if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
+  }
+  if (-not (Test-MillenniumInstalled $steamRoot)) {
+    Write-Host "Millennium installation was not detected. Finish installing Millennium and re-run this script." -ForegroundColor Yellow
+    return
+  }
+  Write-Host "Millennium installed." -ForegroundColor Green
 } else {
   Write-Host "Millennium detected." -ForegroundColor Green
 }

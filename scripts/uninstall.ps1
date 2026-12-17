@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $PluginId = "clean-feed"
-$MillenniumUninstallUrl = "https://steambrew.app/uninstall.ps1"
+$MillenniumInstallerUrl = "https://github.com/SteamClientHomebrew/Installer/releases/latest/download/MillenniumInstaller-Windows.exe"
 
 function Find-SteamDirectory([string]$Override) {
   if ($Override -and (Test-Path (Join-Path $Override "steam.exe"))) {
@@ -87,10 +87,16 @@ Disable-PluginInConfig $configPath $PluginId
 Write-Host "Clean Feed uninstalled. Restart Steam to restore the default activity feed." -ForegroundColor Green
 
 Write-Host ""
-$removeMillennium = Read-Host "Also run Millennium's official uninstaller (only if you use no other Millennium plugins/themes)? [y/N]"
+$removeMillennium = Read-Host "Also download and launch MillenniumInstaller-Windows.exe to uninstall Millennium (only if you use no other plugins/themes)? [y/N]"
 if ($removeMillennium -match '^(y|yes)$') {
-  Write-Host "Running official Millennium uninstaller..." -ForegroundColor Cyan
-  $millenniumScript = (Invoke-WebRequest -UseBasicParsing -Uri $MillenniumUninstallUrl).Content
-  & ([scriptblock]::Create($millenniumScript))
+  $installerExe = Join-Path $env:TEMP "MillenniumInstaller-Windows.exe"
+  try {
+    Write-Host "Downloading official MillenniumInstaller-Windows.exe..." -ForegroundColor Cyan
+    Invoke-WebRequest -UseBasicParsing -Uri $MillenniumInstallerUrl -OutFile $installerExe -TimeoutSec 60
+    Write-Host "Launching Millennium Installer. Choose Uninstall in the setup window." -ForegroundColor Cyan
+    Start-Process -FilePath $installerExe -Wait
+  } finally {
+    if (Test-Path $installerExe) { Remove-Item $installerExe -Force -ErrorAction SilentlyContinue }
+  }
 }
 Write-Host ""
