@@ -173,10 +173,20 @@ interface SteamAppActivityLike {
   LoadDetails?: () => Promise<boolean>;
 }
 
-interface SteamAppActivityStoreLike {
+export interface SteamAppActivityStoreLike {
   GetAppActivity?: (appid: number) => SteamAppActivityLike | undefined;
   FetchLatestActivity?: (appid: number, force?: boolean) => Promise<unknown> | void;
   FetchActivityHistory?: (appid: number, count: number) => Promise<unknown> | void;
+  m_mapAppActivity?: {
+    get?: (appid: number) => SteamAppActivityLike | undefined;
+    has?: (appid: number) => boolean;
+  };
+  m_setAppsLoading?: {
+    has?: (appid: number) => boolean;
+  };
+  m_mapMergeQueue?: {
+    get?: (appid: number) => Promise<unknown> | undefined;
+  };
 }
 
 export interface NativeFriendsMeta {
@@ -325,15 +335,125 @@ export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): Native
   }
 }
 
+export interface WaitForActivityReadyOptions {
+  triggerFetch?: boolean;
+  isCancelled?: () => boolean;
+  timeoutMs?: number;
+  pollIntervalMs?: number;
+}
+
+/**
+ * Waits for Steam's async `RequestRestoreActivity` / `RestoreActivity` disk restore and any
+ * queued `m_mapMergeQueue` merge for `appid` to settle so `FetchActivityHistory` never runs
+ * while `GetAppActivity(appid)` is still `undefined` (which Steam silently ignores as a no-op).
+ */
+export async function waitForStoreActivityReady(
+  store: SteamAppActivityStoreLike | null | undefined,
+  appid: number,
+  options: WaitForActivityReadyOptions = {}
+): Promise<boolean> {
+  if (!store || typeof store.GetAppActivity !== "function") return false;
+
+  const {
+    triggerFetch = true,
+    isCancelled,
+    timeoutMs = 5000,
+    pollIntervalMs = 35,
+  } = options;
+
+  if (triggerFetch) {
+    try {
+      store.GetAppActivity(appid);
+      if (typeof store.FetchLatestActivity === "function") {
+        await store.FetchLatestActivity(appid, false);
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  const readActivity = (): SteamAppActivityLike | undefined => {
+    try {
+      if (store.m_mapAppActivity && typeof store.m_mapAppActivity.get === "function") {
+        return store.m_mapAppActivity.get(appid);
+      }
+      return store.GetAppActivity?.(appid);
+    } catch {
+      return undefined;
+    }
+  };
+
+  const isLoadingFromDisk = (): boolean => {
+    try {
+      return Boolean(store.m_setAppsLoading?.has?.(appid));
+    } catch {
+      return false;
+    }
+  };
+
+  const deadline = Date.now() + timeoutMs;
+  while (true) {
+    if (isCancelled?.()) return false;
+    const activity = readActivity();
+    if (activity && !isLoadingFromDisk()) {
+      break;
+    }
+    if (Date.now() >= deadline) {
+      return Boolean(activity) && !isCancelled?.();
+    }
+    await new Promise<void>((resolve) => globalThis.setTimeout(resolve, pollIntervalMs));
+  }
+
+  if (isCancelled?.()) return false;
+
+  // Drain any in-flight merge (e.g. LoadDetailsAndSave or FetchLatestActivityFromServer).
+  for (let pass = 0; pass < 3; pass += 1) {
+    if (isCancelled?.()) return false;
+    const pendingMerge = store.m_mapMergeQueue?.get?.(appid);
+    if (!pendingMerge || typeof pendingMerge.then !== "function") {
+      break;
+    }
+    const activity = readActivity();
+    await runWithFastFriendsDetails(activity, async () => {
+      try {
+        await pendingMerge;
+      } catch {
+        // Ignore upstream Steam merge errors and re-read current cache state.
+      }
+    });
+    if (store.m_mapMergeQueue?.get?.(appid) === pendingMerge) {
+      break;
+    }
+  }
+
+  return Boolean(readActivity()) && !isCancelled?.();
+}
+
+export async function waitForNativeFriendsActivityReady(
+  appid: number,
+  ownerDoc?: Document,
+  isCancelled?: () => boolean
+): Promise<boolean> {
+  const store = getAppActivityStore(ownerDoc);
+  return waitForStoreActivityReady(store, appid, {
+    triggerFetch: true,
+    isCancelled,
+  });
+}
+
 export async function refreshNativeFriendsActivity(
   appid: number,
-  ownerDoc?: Document
+  ownerDoc?: Document,
+  isCancelled?: () => boolean
 ): Promise<boolean> {
   const store = getAppActivityStore(ownerDoc);
   if (!store || typeof store.FetchLatestActivity !== "function") return false;
   try {
     await store.FetchLatestActivity(appid, true);
-    return true;
+    return await waitForStoreActivityReady(store, appid, {
+      triggerFetch: false,
+      isCancelled,
+    });
   } catch {
     return false;
   }

@@ -12,6 +12,7 @@ import {
   MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
   refreshNativeFriendsActivity,
   shouldRevealNativeFriendsFeed,
+  waitForNativeFriendsActivityReady,
   type FriendsFilterSummary,
   type NativeFriendsMeta,
 } from "./friendsActivity";
@@ -446,13 +447,27 @@ export function useFriendsActivity({
       void (async () => {
         let fetchesDone = 0;
         let consecutivePureOfficial = 0;
+        let ready = false;
 
         try {
+          ready = await waitForNativeFriendsActivityReady(
+            appid,
+            ownerDoc,
+            () => token !== tokenRef.current
+          );
+          if (token !== tokenRef.current) return;
+
           let meta = getNativeFriendsMeta(appid, ownerDoc);
-          if (meta.cachedDayCount === 0 && meta.storeAvailable) {
-            await refreshNativeFriendsActivity(appid, ownerDoc);
+          if (meta.cachedDayCount > 0 && initialLoadingRef.current) {
+            initialLoadingRef.current = false;
+            setInitialLoading(false);
+            await waitForNextFrame(ownerDoc);
             if (token !== tokenRef.current) return;
-            meta = getNativeFriendsMeta(appid, ownerDoc);
+            syncDom(true);
+          }
+
+          if (!ready && meta.cachedDayCount === 0) {
+            return;
           }
 
           while (token === tokenRef.current) {
@@ -509,7 +524,9 @@ export function useFriendsActivity({
           if (token !== tokenRef.current) return;
         } finally {
           if (token === tokenRef.current) {
-            hydratedAppRef.current = appid;
+            if (ready) {
+              hydratedAppRef.current = appid;
+            }
             loadingRef.current = false;
             initialLoadingRef.current = false;
             setLoading(false);
@@ -544,7 +561,7 @@ export function useFriendsActivity({
     setExhausted(false);
     setLoading(true);
     try {
-      await refreshNativeFriendsActivity(appid, ownerDoc);
+      await refreshNativeFriendsActivity(appid, ownerDoc, () => token !== tokenRef.current);
       if (token !== tokenRef.current) return;
       await waitForNextFrame(ownerDoc);
       if (token !== tokenRef.current) return;

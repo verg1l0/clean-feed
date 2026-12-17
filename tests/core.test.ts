@@ -43,6 +43,8 @@ import {
   runWithFastFriendsDetails,
   shouldRevealNativeFriendsFeed,
   STEAM_USER_NEWS_TYPE,
+  waitForStoreActivityReady,
+  type SteamAppActivityStoreLike,
 } from "../frontend/steam/friendsActivity";
 import type { OfficialEvent } from "../frontend/types";
 
@@ -671,6 +673,66 @@ describe("friends activity classification & localization", () => {
     expect(updatedDays).toBe(24);
 
     expect(findDaysDisplayControllerFromAncestors({ return: null, memoizedProps: {} })).toBeNull();
+  });
+
+  test("waitForStoreActivityReady waits for async RestoreActivity and queued merges before history fetch", async () => {
+    const appid = 1430190;
+    const mapAppActivity = new Map<number, { appActivityByDay: unknown[] }>();
+    const setAppsLoading = new Set<number>();
+    const mapMergeQueue = new Map<number, Promise<unknown>>();
+    let mergeFinished = false;
+
+    const store: SteamAppActivityStoreLike = {
+      m_mapAppActivity: mapAppActivity,
+      m_setAppsLoading: setAppsLoading,
+      m_mapMergeQueue: mapMergeQueue,
+      GetAppActivity(id: number) {
+        const existing = mapAppActivity.get(id);
+        if (!existing && !setAppsLoading.has(id)) {
+          setAppsLoading.add(id);
+          // Simulate Steam's async RestoreCachedActivity -> FetchLatestActivityFromServer queue.
+          setTimeout(() => {
+            mapAppActivity.set(id, { appActivityByDay: [{ events: [] }] });
+            setAppsLoading.delete(id);
+            mapMergeQueue.set(
+              id,
+              new Promise<void>((resolve) => {
+                setTimeout(() => {
+                  mergeFinished = true;
+                  resolve();
+                }, 25);
+              })
+            );
+          }, 25);
+        }
+        return existing;
+      },
+      FetchLatestActivity() {
+        // Steam's FetchLatestActivity returns void synchronously without awaiting RestoreActivity.
+      },
+    };
+
+    const ready = await waitForStoreActivityReady(store, appid, {
+      pollIntervalMs: 10,
+      timeoutMs: 1000,
+    });
+    expect(ready).toBe(true);
+    expect(mapAppActivity.has(appid)).toBe(true);
+    expect(setAppsLoading.has(appid)).toBe(false);
+    expect(mergeFinished).toBe(true);
+
+    // Cancellation stops waiting immediately.
+    const emptyStore: SteamAppActivityStoreLike = {
+      m_mapAppActivity: new Map(),
+      m_setAppsLoading: new Set([999]),
+      GetAppActivity: () => undefined,
+    };
+    const cancelled = await waitForStoreActivityReady(emptyStore, 999, {
+      isCancelled: () => true,
+      pollIntervalMs: 10,
+      timeoutMs: 1000,
+    });
+    expect(cancelled).toBe(false);
   });
 
   test("sanitizeSettings upgrades v1.0 settings and rejects invalid defaultFriendsCategory", () => {
