@@ -2,27 +2,27 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A **Steam Millennium (v3.4+)** desktop plugin that replaces the Steam Library game detail page's mixed activity feed (friend screenshots, achievements, and status posts) **in place** with a clean, searchable, filterable official-only updates feed.
+A **Steam Millennium (v3.4+)** plugin that replaces the Steam Library game detail page's mixed friend activity feed with a clean, searchable, filterable official-only updates feed.
 
-## Why It Exists
+## Why Clean Feed?
 
-Steam's game detail page mixes developer announcements and patch notes with friend achievements, screenshots, and status updates, and offers no search or category/time filtering. Clean Feed replaces that feed directly in the left column—without touching the top tab bar and without occupying a Millennium theme slot—so it works alongside any Steam skin.
+Steam's game detail page mixes official announcements and patch notes with friend achievements, screenshots, and status posts—and provides no search or category/time filtering. Clean Feed replaces that feed directly in place, and because it runs as a Millennium plugin rather than a theme, it works alongside any Steam skin.
 
 ## Features
 
-- **In-place official-only feed**: Hides Steam's mixed friend activity stream and renders official announcements in the same slot; hides the large Featured highlight banner by default (configurable in plugin settings).
+- **Clean official-only feed**: Hides Steam's mixed friend activity stream and renders official announcements in its place; also hides the large Featured highlight banner by default (configurable in plugin settings).
 - **Search & multi-dimensional filtering**:
   - Instant multi-keyword search with full-width/half-width normalization and contextual highlight snippets around matches inside long patch notes.
-  - 5 categories (`Major Updates`, `Regular Updates`, `News`, `Events`, `Sales & Streams`), with silent correction for patch notes misfiled under News using Steam's `patchnotes` tag, linked `build_id`, and conservative title signals (`Patch Notes`, `Release Notes`, `Title Update`, `Hotfix`, etc.).
-  - Time range filter (`Last 7/30/90/365 days` and per-year) with infinite scroll and bounded auto-backfill when switching categories, selecting older ranges, or searching.
-- **Stays inside the Steam Library**:
-  - Clicking an item opens Steam's native in-Library event overlay (`Esc` or `×` returns to your exact scroll position and filters), with scroll-anchor stabilization so slow-loading images in newer posts above do not shove older posts off-screen.
-  - Optional built-in in-Library reader overlay in plugin settings for stepping Prev/Next within your filtered list, plus one-click jump to Steam News Hub.
-- **Native multi-language support**:
-  - Follows your Steam client language across all Steam languages (`lang_list` fallback: `zh-CN → zh-TW → en`, `zh-TW → zh-CN → en`, or `<lang> → en`).
-  - Optional pure character-level Traditional ↔ Simplified Chinese conversion (`opencc-js`, preserving proper nouns and BBCode media/URLs) synced into Steam's native event overlay.
-  - Plugin UI localized in Simplified Chinese, Traditional Chinese, and English (default for non-Chinese Steam locales).
-- **Resilient against Steam CSS hash updates**: Locates Steam's `activity` and `activityrollup` sections via React Fiber metadata instead of hardcoded obfuscated CSS class names.
+  - 5 clear categories (`Major Updates`, `Regular Updates`, `News`, `Events`, `Sales & Streams`), automatically rescuing common patch notes and release notes misfiled under News.
+  - Relative time range (`Last 7/30/90/365 days`) and per-year filters, backed by unified viewport-driven auto-loading with safe request limits.
+- **Never leaves the Steam Library**:
+  - Clicking any card opens Steam's native in-Library event overlay (`Esc` or `×` returns to your exact scroll position and filters), with scroll-anchor stabilization so slow-loading images in newer posts above do not push older posts off-screen.
+  - Optional built-in in-Library reader overlay in plugin settings for stepping Previous/Next within your filtered results, plus one-click jump to Steam News Hub.
+- **Multi-language support**:
+  - Automatically follows your Steam client language across all Steam languages, with smart fallbacks (`zh-CN → zh-TW → en`, `zh-TW → zh-CN → en`, or `<your language> → en`).
+  - For Chinese Steam locales, includes optional character-level Traditional ↔ Simplified Chinese conversion (`opencc-js`, preserving proper nouns and BBCode links/media) synced directly into Steam's native event overlay.
+  - Plugin UI localized in English, Simplified Chinese, and Traditional Chinese.
+- **Update-resilient**: Locates Steam Library sections structurally via React Fiber metadata instead of hardcoded obfuscated CSS class names.
 
 ## Requirements
 
@@ -31,12 +31,11 @@ Steam's game detail page mixes developer announcements and patch notes with frie
 
 ## Installation
 
-1. Copy `clean-feed.star` into your Steam Millennium plugins folder:
+1. Download `clean-feed.star` from the [Latest Release](https://github.com/verg1l0/clean-feed/releases/latest) and copy it into your Steam Millennium plugins folder:
    ```text
    <Steam Directory>/millennium/plugins/clean-feed.star
    ```
 2. Restart Steam and enable **Clean Feed** under **Steam → Millennium → Plugins**.
-3. If you previously installed a legacy theme with a similar name, switch **Millennium → Themes** back to default or another skin so old scripts do not conflict.
 
 ## Development & Building from Source
 
@@ -70,7 +69,7 @@ bun run dev
 ├── frontend/
 │   ├── index.tsx                   # Plugin entry, window lifecycle, and settings registration
 │   ├── types.ts                    # Shared models and settings types
-│   ├── i18n.ts                     # zh-CN / zh-TW / en-US UI strings & Steam ELanguage map
+│   ├── i18n.ts                     # en-US / zh-CN / zh-TW UI strings & Steam ELanguage map
 │   ├── settings.ts                 # Settings persistence and subscription store
 │   ├── steam/
 │   │   ├── context.ts              # Steam window discovery, native modal opener & scroll stabilizer
@@ -79,7 +78,7 @@ bun run dev
 │   │   ├── autoLoadPolicy.ts       # Unified viewport & budget state machine for auto-loading
 │   │   └── chineseConvert.ts       # Lazy OpenCC character-level converter with BBCode protection
 │   ├── components/
-│   │   ├── OfficialFeed.tsx        # Inline feed UI, infinite scroll & bounded auto-backfill
+│   │   ├── OfficialFeed.tsx        # Inline feed UI & unified viewport-driven auto-loading
 │   │   ├── EventCard.tsx           # Event card with contextual highlight snippets
 │   │   ├── EventDetailModal.tsx    # Optional in-Library reader modal
 │   │   └── PluginSettings.tsx      # Millennium plugin settings panel
@@ -88,7 +87,7 @@ bun run dev
 │   └── types/
 │       └── opencc.d.ts             # Type declarations for opencc-js subpath imports
 └── tests/
-    └── core.test.ts                # Focused unit tests for classification, i18n, OpenCC & cache
+    └── core.test.ts                # Unit tests for classification, i18n, OpenCC, cache & auto-load
 ```
 
 ## License
