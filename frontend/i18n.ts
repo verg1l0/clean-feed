@@ -1,0 +1,503 @@
+import type { EventCategory, OfficialEvent } from "./types";
+
+export type UILocale = "zh-CN" | "zh-TW" | "en-US";
+
+/**
+ * Matches Valve's official PchLanguageToELanguage mapping in SteamUI.
+ */
+const STEAM_LANGUAGE_TO_ELANGUAGE: Record<string, number> = {
+  english: 0,
+  german: 1,
+  french: 2,
+  italian: 3,
+  korean: 4,
+  koreana: 4,
+  spanish: 5,
+  schinese: 6,
+  tchinese: 7,
+  russian: 8,
+  thai: 9,
+  japanese: 10,
+  portuguese: 11,
+  polish: 12,
+  danish: 13,
+  dutch: 14,
+  finnish: 15,
+  norwegian: 16,
+  swedish: 17,
+  hungarian: 18,
+  czech: 19,
+  romanian: 20,
+  turkish: 21,
+  brazilian: 22,
+  bulgarian: 23,
+  greek: 24,
+  arabic: 25,
+  ukrainian: 26,
+  latam: 27,
+  vietnamese: 28,
+  sc_schinese: 29,
+  indonesian: 30,
+  malay: 31,
+};
+
+const STEAM_LANGUAGE_TO_BCP47: Record<string, string> = {
+  english: "en-US",
+  german: "de-DE",
+  french: "fr-FR",
+  italian: "it-IT",
+  korean: "ko-KR",
+  koreana: "ko-KR",
+  spanish: "es-ES",
+  schinese: "zh-CN",
+  sc_schinese: "zh-CN",
+  tchinese: "zh-TW",
+  russian: "ru-RU",
+  thai: "th-TH",
+  japanese: "ja-JP",
+  portuguese: "pt-PT",
+  polish: "pl-PL",
+  danish: "da-DK",
+  dutch: "nl-NL",
+  finnish: "fi-FI",
+  norwegian: "nb-NO",
+  swedish: "sv-SE",
+  hungarian: "hu-HU",
+  czech: "cs-CZ",
+  romanian: "ro-RO",
+  turkish: "tr-TR",
+  brazilian: "pt-BR",
+  bulgarian: "bg-BG",
+  greek: "el-GR",
+  arabic: "ar",
+  ukrainian: "uk-UA",
+  latam: "es-419",
+  vietnamese: "vi-VN",
+  indonesian: "id-ID",
+  malay: "ms-MY",
+};
+
+export function resolveELanguage(steamLanguage: string): number {
+  const key = steamLanguage.trim().toLowerCase();
+  if (key in STEAM_LANGUAGE_TO_ELANGUAGE) {
+    return STEAM_LANGUAGE_TO_ELANGUAGE[key];
+  }
+  if (key.startsWith("zh-tw") || key.startsWith("zh-hk") || key.startsWith("zh-hant")) {
+    return 7;
+  }
+  if (key.startsWith("zh")) return 6;
+  if (key.startsWith("ru")) return 8;
+  if (key.startsWith("ja")) return 10;
+  if (key.startsWith("ko")) return 4;
+  if (key.startsWith("de")) return 1;
+  if (key.startsWith("fr")) return 2;
+  if (key.startsWith("es")) return 5;
+  if (key.startsWith("pt-br")) return 22;
+  if (key.startsWith("pt")) return 11;
+  if (key.startsWith("it")) return 3;
+  if (key.startsWith("pl")) return 12;
+  if (key.startsWith("uk")) return 26;
+  if (key.startsWith("tr")) return 21;
+  if (key.startsWith("th")) return 9;
+  if (key.startsWith("vi")) return 28;
+  if (key.startsWith("id")) return 30;
+  return 0;
+}
+
+/**
+ * Returns prioritized Steam ELanguage fallback chain:
+ * - Simplified Chinese: 6 -> 7 -> 0 (zh-CN -> zh-TW -> en)
+ * - Steam China Chinese: 29 -> 6 -> 7 -> 0
+ * - Traditional Chinese: 7 -> 6 -> 0 (zh-TW -> zh-CN -> en)
+ * - English: 0
+ * - Any other language X: X -> 0
+ */
+export function getELanguageFallbackChain(steamLanguage: string): number[] {
+  const primary = resolveELanguage(steamLanguage);
+  if (primary === 6) return [6, 7, 0];
+  if (primary === 29) return [29, 6, 7, 0];
+  if (primary === 7) return [7, 6, 0];
+  if (primary === 0) return [0];
+  return [primary, 0];
+}
+
+export function buildSteamLangListParam(steamLanguage: string): string {
+  return getELanguageFallbackChain(steamLanguage).join("_");
+}
+
+export function resolveUILocale(steamLanguage: string): UILocale {
+  const elang = resolveELanguage(steamLanguage);
+  if (elang === 6 || elang === 29) return "zh-CN";
+  if (elang === 7) return "zh-TW";
+  return "en-US";
+}
+
+export function resolveDateLocale(steamLanguage: string): string {
+  const key = steamLanguage.trim().toLowerCase();
+  if (key in STEAM_LANGUAGE_TO_BCP47) {
+    return STEAM_LANGUAGE_TO_BCP47[key];
+  }
+  return resolveUILocale(steamLanguage);
+}
+
+export interface Messages {
+  sectionTitle: string;
+  sectionBadge: (count: number, hasMore: boolean) => string;
+  searchPlaceholder: string;
+  clearSearch: string;
+  refresh: string;
+  collapse: string;
+  expand: string;
+  allTime: string;
+  last7Days: string;
+  last30Days: string;
+  last90Days: string;
+  lastYear: string;
+  yearOption: (year: number) => string;
+  categories: Record<EventCategory, string>;
+  loadingInitial: string;
+  loadingMore: string;
+  autoSearchingOlder: (loadedCount: number) => string;
+  loadMore: string;
+  continueSearchOlder: (loadedCount: number) => string;
+  noEvents: string;
+  noFilterMatches: string;
+  noFilterMatchesHint: (loadedCount: number) => string;
+  resetFilters: string;
+  errorTitle: string;
+  retry: string;
+  openInNewsHub: string;
+  backToFeed: string;
+  prevEvent: string;
+  nextEvent: string;
+  emptySnippet: string;
+  endOfFeed: (count: number) => string;
+  settingsEnableLabel: string;
+  settingsEnableDesc: string;
+  settingsHideFeaturedLabel: string;
+  settingsHideFeaturedDesc: string;
+  settingsAutoConvertChineseLabel: string;
+  settingsAutoConvertChineseDesc: string;
+  settingsOpenModeLabel: string;
+  settingsOpenModeDesc: string;
+  openModeNative: string;
+  openModeBuiltin: string;
+  eventTypes: Record<number, string>;
+  specialTagLabels: Record<string, string>;
+  eventTypeFallback: string;
+}
+
+const ZH_CN: Messages = {
+  sectionTitle: "官方动态",
+  sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""} 条`,
+  searchPlaceholder: "搜索标题或正文关键词…",
+  clearSearch: "清空搜索",
+  refresh: "刷新",
+  collapse: "收起",
+  expand: "展开",
+  allTime: "全部时间",
+  last7Days: "近 7 天",
+  last30Days: "近 30 天",
+  last90Days: "近 3 个月",
+  lastYear: "近 1 年",
+  yearOption: (year) => `${year} 年`,
+  categories: {
+    all: "全部",
+    major: "重大更新",
+    update: "常规更新",
+    news: "新闻公告",
+    event: "游戏活动",
+    promo: "折扣与直播",
+  },
+  loadingInitial: "正在加载官方动态…",
+  loadingMore: "正在加载更早动态…",
+  autoSearchingOlder: (loadedCount) => `正在往更早记录中查找（已查 ${loadedCount} 条）…`,
+  loadMore: "加载更早动态",
+  continueSearchOlder: (loadedCount) => `继续往更早记录查找（已查 ${loadedCount} 条）`,
+  noEvents: "这款游戏暂时没有官方动态。",
+  noFilterMatches: "当前条件下没有找到匹配的官方动态。",
+  noFilterMatchesHint: (loadedCount) =>
+    `已检查最近的 ${loadedCount} 条官方动态，可以继续往更早记录查找或重置条件。`,
+  resetFilters: "重置筛选",
+  errorTitle: "官方动态加载失败",
+  retry: "重试",
+  openInNewsHub: "在 Steam 新闻中心打开",
+  backToFeed: "返回列表",
+  prevEvent: "上一条",
+  nextEvent: "下一条",
+  emptySnippet: "点击查看完整官方公告详情。",
+  endOfFeed: (count) => `已显示全部 ${count} 条官方动态`,
+  settingsEnableLabel: "启用官方动态替换",
+  settingsEnableDesc: "隐藏 Steam 原生混合动态流，在原位置显示可搜索、可筛选的纯官方动态。",
+  settingsHideFeaturedLabel: "隐藏顶部「精选」大卡",
+  settingsHideFeaturedDesc: "同时隐藏游戏详情页动态区上方的 Steam 原生精选活动大卡。",
+  settingsAutoConvertChineseLabel: "繁简中文自动转换",
+  settingsAutoConvertChineseDesc: "当厂商只提供繁体中文公告时，自动按词组转为简体中文显示与搜索（保留原有用词，不改动游戏专有名词）。",
+  settingsOpenModeLabel: "详情打开方式",
+  settingsOpenModeDesc: "两种方式都不会离开 Steam「库」页面，关闭即可原地返回当前列表位置。",
+  openModeNative: "Steam 库原生详情浮层（推荐）",
+  openModeBuiltin: "插件内置阅读浮层（支持按筛选结果上下翻篇）",
+  eventTypes: {
+    1: "其他活动",
+    2: "游戏活动",
+    3: "聚会活动",
+    4: "见面会",
+    5: "特别策划",
+    6: "音乐和艺术活动",
+    7: "体育活动",
+    8: "直播活动",
+    9: "聊天",
+    10: "发行游戏",
+    11: "实况直播 / 直播",
+    12: "小型更新/补丁说明",
+    13: "定期更新",
+    14: "重大更新",
+    15: "发行 DLC",
+    16: "即将推出",
+    17: "电竞赛事直播",
+    18: "开发者直播",
+    19: "著名直播",
+    20: "游戏折扣",
+    21: "物品或 DLC 折扣",
+    22: "经验值提升",
+    23: "战利品活动",
+    24: "福利活动",
+    25: "挑战活动",
+    26: "竞赛",
+    27: "线下活动",
+    28: "新闻",
+    29: "发行测试版",
+    30: "游戏内更新",
+    31: "免费试玩",
+    32: "季/通行证",
+    33: "季更新",
+    34: "交叉促销",
+    35: "游戏内活动",
+    36: "创作者主页",
+  },
+  specialTagLabels: {
+    steam_award_nomination_request: "Steam 大奖提名请求",
+    steam_award_vote_request: "Steam 大奖投票请求",
+  },
+  eventTypeFallback: "官方公告",
+};
+
+const ZH_TW: Messages = {
+  sectionTitle: "官方動態",
+  sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""} 則`,
+  searchPlaceholder: "搜尋標題或內文關鍵字…",
+  clearSearch: "清除搜尋",
+  refresh: "重新整理",
+  collapse: "收合",
+  expand: "展開",
+  allTime: "所有時間",
+  last7Days: "近 7 天",
+  last30Days: "近 30 天",
+  last90Days: "近 3 個月",
+  lastYear: "近 1 年",
+  yearOption: (year) => `${year} 年`,
+  categories: {
+    all: "全部",
+    major: "重大更新",
+    update: "一般更新",
+    news: "新聞公告",
+    event: "遊戲活動",
+    promo: "折扣與直播",
+  },
+  loadingInitial: "正在載入官方動態…",
+  loadingMore: "正在載入更早動態…",
+  autoSearchingOlder: (loadedCount) => `正在往更早紀錄中尋找（已查 ${loadedCount} 則）…`,
+  loadMore: "載入更早動態",
+  continueSearchOlder: (loadedCount) => `繼續往更早紀錄尋找（已查 ${loadedCount} 則）`,
+  noEvents: "這款遊戲目前沒有官方動態。",
+  noFilterMatches: "目前條件下沒有符合的官方動態。",
+  noFilterMatchesHint: (loadedCount) =>
+    `已檢查最近的 ${loadedCount} 則官方動態，可繼續往更早紀錄尋找或重設條件。`,
+  resetFilters: "重設篩選",
+  errorTitle: "官方動態載入失敗",
+  retry: "重試",
+  openInNewsHub: "在 Steam 新聞中心開啟",
+  backToFeed: "返回列表",
+  prevEvent: "上一則",
+  nextEvent: "下一則",
+  emptySnippet: "點擊檢視完整官方公告內容。",
+  endOfFeed: (count) => `已顯示全部 ${count} 則官方動態`,
+  settingsEnableLabel: "啟用官方動態取代",
+  settingsEnableDesc: "隱藏 Steam 原生混合動態流，於原位顯示可搜尋、可篩選的純官方動態。",
+  settingsHideFeaturedLabel: "隱藏頂部「精選」大卡",
+  settingsHideFeaturedDesc: "同時隱藏遊戲詳細頁面動態區上方的 Steam 原生精選活動大卡。",
+  settingsAutoConvertChineseLabel: "繁簡中文自動轉換",
+  settingsAutoConvertChineseDesc: "當廠商僅提供簡體中文公告時，自動依詞組轉為繁體中文顯示與搜尋（保留原有用詞，不改動遊戲專有名詞）。",
+  settingsOpenModeLabel: "公告檢視方式",
+  settingsOpenModeDesc: "兩種方式皆停留在 Steam「收藏庫」頁面，關閉即可回到原本捲動位置。",
+  openModeNative: "Steam 收藏庫原生浮層（推薦）",
+  openModeBuiltin: "外掛內建閱讀浮層（支援依篩選結果上下切換）",
+  eventTypes: {
+    1: "其它活動",
+    2: "遊戲活動",
+    3: "聚會活動",
+    4: "見面會",
+    5: "特殊企劃",
+    6: "音樂與藝術活動",
+    7: "競技活動",
+    8: "現場活動",
+    9: "聊天",
+    10: "遊戲發行",
+    11: "實況直播",
+    12: "小型更新 / 更新註記",
+    13: "定期更新",
+    14: "重大更新",
+    15: "DLC 發行",
+    16: "即將發行",
+    17: "電競賽事實況直播",
+    18: "開發者實況直播",
+    19: "知名實況直播",
+    20: "遊戲折扣",
+    21: "物品或 DLC 折扣",
+    22: "經驗值加成",
+    23: "戰利品活動",
+    24: "福利活動",
+    25: "挑戰活動",
+    26: "競賽",
+    27: "線下活動",
+    28: "新聞",
+    29: "測試版發行",
+    30: "遊戲內更新",
+    31: "免費試玩",
+    32: "季度 / 通行證",
+    33: "季度更新",
+    34: "跨產品促銷",
+    35: "遊戲內活動",
+    36: "製作者首頁",
+  },
+  specialTagLabels: {
+    steam_award_nomination_request: "Steam 大獎提名申請",
+    steam_award_vote_request: "Steam 大獎投票申請",
+  },
+  eventTypeFallback: "官方公告",
+};
+
+const EN_US: Messages = {
+  sectionTitle: "Official Activity",
+  sectionBadge: (count, hasMore) => `${count}${hasMore ? "+" : ""}`,
+  searchPlaceholder: "Search titles or patch notes…",
+  clearSearch: "Clear search",
+  refresh: "Refresh",
+  collapse: "Collapse",
+  expand: "Expand",
+  allTime: "All time",
+  last7Days: "Last 7 days",
+  last30Days: "Last 30 days",
+  last90Days: "Last 3 months",
+  lastYear: "Last year",
+  yearOption: (year) => `${year}`,
+  categories: {
+    all: "All",
+    major: "Major Updates",
+    update: "Regular Updates",
+    news: "News",
+    event: "Events",
+    promo: "Sales & Streams",
+  },
+  loadingInitial: "Loading official activity…",
+  loadingMore: "Loading older activity…",
+  autoSearchingOlder: (loadedCount) => `Searching older history (${loadedCount} checked)…`,
+  loadMore: "Load older activity",
+  continueSearchOlder: (loadedCount) => `Keep searching older posts (${loadedCount} checked)`,
+  noEvents: "No official announcements found for this game.",
+  noFilterMatches: "No official activity matches the current filters.",
+  noFilterMatchesHint: (loadedCount) =>
+    `Checked the latest ${loadedCount} posts. Search older history or reset filters.`,
+  resetFilters: "Reset filters",
+  errorTitle: "Failed to load official activity",
+  retry: "Retry",
+  openInNewsHub: "Open in Steam News Hub",
+  backToFeed: "Back to list",
+  prevEvent: "Previous",
+  nextEvent: "Next",
+  emptySnippet: "Click to read the full official announcement.",
+  endOfFeed: (count) => `Showing all ${count} official posts`,
+  settingsEnableLabel: "Enable official activity feed",
+  settingsEnableDesc: "Replace Steam's mixed friend activity feed with a searchable, filterable official-only feed.",
+  settingsHideFeaturedLabel: "Hide Featured highlight tile",
+  settingsHideFeaturedDesc: "Also hide Steam's large Featured event banner above the activity feed.",
+  settingsAutoConvertChineseLabel: "Auto-convert Chinese scripts",
+  settingsAutoConvertChineseDesc: "Automatically convert between Traditional and Simplified Chinese when only the other Chinese script is published.",
+  settingsOpenModeLabel: "Event detail viewer",
+  settingsOpenModeDesc: "Both modes stay inside the Steam Library and return you to the exact scroll & filter state.",
+  openModeNative: "Steam native in-Library overlay (Recommended)",
+  openModeBuiltin: "Built-in reader overlay (Prev/Next within filtered list)",
+  eventTypes: {
+    1: "Other Event",
+    2: "Game Event",
+    3: "Party",
+    4: "Meeting",
+    5: "Special Cause",
+    6: "Music & Arts",
+    7: "Sports",
+    8: "Broadcast Event",
+    9: "Chat",
+    10: "Game Release",
+    11: "Live-Stream / Broadcast",
+    12: "Small Update / Patch Notes",
+    13: "Regular Update",
+    14: "Major Update",
+    15: "DLC Release",
+    16: "Future Release",
+    17: "ESport Broadcast",
+    18: "Dev Stream",
+    19: "Famous Stream",
+    20: "Game Sales",
+    21: "In-Game Item Sales",
+    22: "Bonus XP",
+    23: "Loot Event",
+    24: "Perks Event",
+    25: "Challenge",
+    26: "Contest",
+    27: "IRL Event",
+    28: "News",
+    29: "Beta Release",
+    30: "In-Game Content",
+    31: "Free Trial",
+    32: "Season / Pass",
+    33: "Season Update",
+    34: "Cross Promotion",
+    35: "In-Game Event",
+    36: "Creator Home",
+  },
+  specialTagLabels: {
+    steam_award_nomination_request: "Steam Awards Nomination",
+    steam_award_vote_request: "Steam Awards Voting",
+  },
+  eventTypeFallback: "Announcement",
+};
+
+export function getMessages(steamLanguage: string): Messages {
+  const locale = resolveUILocale(steamLanguage);
+  if (locale === "zh-CN") return ZH_CN;
+  if (locale === "zh-TW") return ZH_TW;
+  return EN_US;
+}
+
+export function getEventDisplayLabel(event: OfficialEvent, messages: Messages): string {
+  for (const tag of event.tags) {
+    if (messages.specialTagLabels[tag]) {
+      return messages.specialTagLabels[tag];
+    }
+  }
+  return messages.eventTypes[event.eventType] || event.feedLabel || messages.eventTypeFallback;
+}
+
+export function formatEventDate(unixSeconds: number, steamLanguage: string): string {
+  if (!unixSeconds) return "";
+  const locale = resolveDateLocale(steamLanguage);
+  try {
+    return new Date(unixSeconds * 1000).toLocaleDateString(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}

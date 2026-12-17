@@ -1,0 +1,15 @@
+[plugin]
+id = "clean-feed"
+name = "Clean Feed"
+version = "1.0.0"
+author = "verg1l0"
+description = "Replace Steam Library's mixed friend activity feed with a clean, searchable, filterable official-only updates feed."
+
+[frontend]
+entry = "frontend/index.tsx"
+
+[frontend.globals]
+"@steambrew/client" = "window.MILLENNIUM_API"
+
+[compiler]
+output_path = "auto"
