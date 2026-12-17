@@ -6,7 +6,7 @@
   1. Locates your Steam installation via the Windows registry.
   2. Checks for Millennium and, with your confirmation, downloads and launches the official MillenniumInstaller-Windows.exe from https://github.com/SteamClientHomebrew/Installer.
   3. Installs clean-feed.star from a local file (if provided or next to this script) or the latest GitHub Release.
-  4. Enables "clean-feed" in Millennium's config.json if it already exists.
+  4. Enables "clean-feed" in Millennium's config.json (creating a minimal config that Millennium merges with its defaults on first launch).
 #>
 param(
   [string]$FilePath = "",
@@ -67,10 +67,17 @@ function Test-MillenniumInstalled([string]$SteamRoot) {
 }
 
 function Enable-PluginInConfig([string]$ConfigPath, [string]$Id) {
-  if (-not (Test-Path $ConfigPath)) { return $false }
   try {
-    $raw = Get-Content -Path $ConfigPath -Raw -Encoding UTF8
-    $cfg = $raw | ConvertFrom-Json
+    $configDir = Split-Path -Path $ConfigPath -Parent
+    if (-not (Test-Path $configDir)) {
+      New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+    }
+    if (Test-Path $ConfigPath) {
+      $raw = Get-Content -Path $ConfigPath -Raw -Encoding UTF8
+      $cfg = $raw | ConvertFrom-Json
+    } else {
+      $cfg = [PSCustomObject]@{}
+    }
     if ($null -eq $cfg.plugins) {
       $cfg | Add-Member -NotePropertyName "plugins" -NotePropertyValue ([PSCustomObject]@{ enabledPlugins = @() }) -Force
     }
