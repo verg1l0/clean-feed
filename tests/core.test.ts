@@ -34,6 +34,7 @@ import {
 import {
   classifyFriendEvent,
   evaluateFriendsInitialLoad,
+  fetchOlderStoreActivity,
   findDaysDisplayControllerFromAncestors,
   FRIEND_ACTIVITY_CATEGORIES,
   isFriendHistoryPastAgeLimit,
@@ -749,6 +750,50 @@ describe("friends activity classification & localization", () => {
     });
     expect(timedOutReady).toBe(false);
     expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  test("fetchOlderStoreActivity bounds hung FetchActivityHistory and restores LoadDetails on timeout", async () => {
+    class MockActivity {
+      m_mapActivityByDay = new Map<number, { allEvents: never[] }>();
+      async LoadDetails(): Promise<boolean> {
+        return true;
+      }
+    }
+
+    const activity = new MockActivity();
+    const protoLoadDetails = MockActivity.prototype.LoadDetails;
+
+    // Hung FetchActivityHistory -> times out cleanly, returns false, and restores LoadDetails.
+    const hangingStore: SteamAppActivityStoreLike = {
+      GetAppActivity: () => activity,
+      FetchActivityHistory: () => new Promise(() => {}),
+    };
+    const started = Date.now();
+    const okTimeout = await fetchOlderStoreActivity(hangingStore, 730, 100, 60);
+    expect(okTimeout).toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(Object.prototype.hasOwnProperty.call(activity, "LoadDetails")).toBe(false);
+    expect(activity.LoadDetails).toBe(protoLoadDetails);
+
+    // Rejected FetchActivityHistory -> returns false and restores LoadDetails.
+    const failingStore: SteamAppActivityStoreLike = {
+      GetAppActivity: () => activity,
+      FetchActivityHistory: () => Promise.reject(new Error("cm error")),
+    };
+    const okReject = await fetchOlderStoreActivity(failingStore, 730, 100, 200);
+    expect(okReject).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(activity, "LoadDetails")).toBe(false);
+    expect(activity.LoadDetails).toBe(protoLoadDetails);
+
+    // Successful FetchActivityHistory -> returns true and restores LoadDetails.
+    const okStore: SteamAppActivityStoreLike = {
+      GetAppActivity: () => activity,
+      FetchActivityHistory: async () => undefined,
+    };
+    const okSuccess = await fetchOlderStoreActivity(okStore, 730, 100, 200);
+    expect(okSuccess).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(activity, "LoadDetails")).toBe(false);
+    expect(activity.LoadDetails).toBe(protoLoadDetails);
   });
 
   test("readNativeFriendsMetaFromStore marks unrecognized day-list schema as storeAvailable=false", () => {

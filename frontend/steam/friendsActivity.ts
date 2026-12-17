@@ -19,6 +19,7 @@ export const FRIEND_ACTIVITY_CATEGORIES: FriendActivityCategory[] = [
  * games beyond ~300 items continue seamlessly via downward-scroll auto-load.
  */
 export const FRIENDS_FETCH_BATCH_SIZE = 100;
+export const FRIENDS_HISTORY_FETCH_TIMEOUT_MS = 15000;
 export const MAX_FRIENDS_INITIAL_FETCHES = 2;
 export const MAX_FRIENDS_PURE_OFFICIAL_FETCHES = 2;
 /** Stop automatic fetching once native timeline crosses older than 1 year. */
@@ -356,23 +357,27 @@ export function getNativeFriendsMeta(appid: number, ownerDoc?: Document): Native
 async function awaitWithDeadline(
   pending: Promise<unknown>,
   deadline: number
-): Promise<"settled" | "timeout"> {
+): Promise<"settled" | "rejected" | "timeout"> {
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0) {
     return "timeout";
   }
 
-  let timedOut = false;
+  let outcome: "settled" | "rejected" | "timeout" = "settled";
   let timerId: ReturnType<typeof globalThis.setTimeout> | null = null;
   try {
     await Promise.race([
       pending.then(
-        () => undefined,
-        () => undefined
+        () => {
+          outcome = "settled";
+        },
+        () => {
+          outcome = "rejected";
+        }
       ),
       new Promise<void>((resolve) => {
         timerId = globalThis.setTimeout(() => {
-          timedOut = true;
+          outcome = "timeout";
           resolve();
         }, remainingMs);
       }),
@@ -382,7 +387,7 @@ async function awaitWithDeadline(
       globalThis.clearTimeout(timerId);
     }
   }
-  return timedOut ? "timeout" : "settled";
+  return outcome;
 }
 
 export interface WaitForActivityReadyOptions {
@@ -588,23 +593,36 @@ export async function runWithFastFriendsDetails<T>(
   }
 }
 
+export async function fetchOlderStoreActivity(
+  store: SteamAppActivityStoreLike | null | undefined,
+  appid: number,
+  count = FRIENDS_FETCH_BATCH_SIZE,
+  timeoutMs = FRIENDS_HISTORY_FETCH_TIMEOUT_MS
+): Promise<boolean> {
+  if (!store || typeof store.FetchActivityHistory !== "function") return false;
+  try {
+    const activity =
+      typeof store.GetAppActivity === "function" ? store.GetAppActivity(appid) : undefined;
+    const deadline = Date.now() + timeoutMs;
+    const outcome = await runWithFastFriendsDetails(activity, async () => {
+      const maybePromise = store.FetchActivityHistory!(appid, count);
+      if (maybePromise && typeof maybePromise.then === "function") {
+        return awaitWithDeadline(maybePromise, deadline);
+      }
+      return "settled" as const;
+    });
+    return outcome === "settled";
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchOlderNativeFriendsActivity(
   appid: number,
   ownerDoc?: Document,
   count = FRIENDS_FETCH_BATCH_SIZE
 ): Promise<boolean> {
-  const store = getAppActivityStore(ownerDoc);
-  if (!store || typeof store.FetchActivityHistory !== "function") return false;
-  try {
-    const activity =
-      typeof store.GetAppActivity === "function" ? store.GetAppActivity(appid) : undefined;
-    await runWithFastFriendsDetails(activity, async () => {
-      await store.FetchActivityHistory!(appid, count);
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  return fetchOlderStoreActivity(getAppActivityStore(ownerDoc), appid, count);
 }
 
 function setElementAttrFlag(el: HTMLElement | null, attr: string, enabled: boolean): void {
