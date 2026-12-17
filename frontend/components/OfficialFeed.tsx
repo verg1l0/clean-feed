@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Dropdown, TextField, type SingleDropdownOption } from "@steambrew/client";
 import { getMessages } from "../i18n";
 import { getSettings, subscribeSettings } from "../settings";
 import {
@@ -261,6 +262,21 @@ export function OfficialFeed({
   }, [pumpLoad]);
 
   const years = useMemo(() => getAvailableYears(cache.items), [cache.items, cache.items.length]);
+
+  const timeRangeOptions = useMemo<SingleDropdownOption[]>(
+    () => [
+      { data: "all" as TimeRangeFilter, label: messages.allTime },
+      { data: "7d" as TimeRangeFilter, label: messages.last7Days },
+      { data: "30d" as TimeRangeFilter, label: messages.last30Days },
+      { data: "90d" as TimeRangeFilter, label: messages.last90Days },
+      { data: "365d" as TimeRangeFilter, label: messages.lastYear },
+      ...years.map((year) => ({
+        data: `year:${year}` as TimeRangeFilter,
+        label: messages.yearOption(year),
+      })),
+    ],
+    [messages, years]
+  );
 
   const categoryCounts = useMemo(
     () => countByCategory(cache.items, { query: filter.query, timeRange: filter.timeRange }),
@@ -552,56 +568,27 @@ export function OfficialFeed({
           <div className="oac-toolbar">
             <div className="oac-toolbar-row">
               <div className="oac-search-wrap">
-                <svg
-                  className="oac-search-icon"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.6" />
-                  <path
-                    d="M11 11L14.2 14.2"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <input
-                  className="oac-search-input"
-                  type="text"
+                <TextField
                   value={filter.query}
-                  placeholder={messages.searchPlaceholder}
+                  bShowClearAction
                   onChange={(e) => setFilter({ query: e.target.value })}
+                  {...({
+                    placeholder: messages.searchPlaceholder,
+                    "aria-label": messages.searchPlaceholder,
+                  } as Record<string, unknown>)}
                 />
-                {filter.query && (
-                  <button
-                    type="button"
-                    className="oac-search-clear"
-                    title={messages.clearSearch}
-                    aria-label={messages.clearSearch}
-                    onClick={() => setFilter({ query: "" })}
-                  >
-                    ×
-                  </button>
-                )}
               </div>
 
-              <select
-                className="oac-select"
-                value={filter.timeRange}
-                onChange={(e) => setFilter({ timeRange: e.target.value as TimeRangeFilter })}
-              >
-                <option value="all">{messages.allTime}</option>
-                <option value="7d">{messages.last7Days}</option>
-                <option value="30d">{messages.last30Days}</option>
-                <option value="90d">{messages.last90Days}</option>
-                <option value="365d">{messages.lastYear}</option>
-                {years.map((year) => (
-                  <option key={year} value={`year:${year}`}>
-                    {messages.yearOption(year)}
-                  </option>
-                ))}
-              </select>
+              <div className="oac-time-dropdown">
+                <Dropdown
+                  rgOptions={timeRangeOptions}
+                  selectedOption={filter.timeRange}
+                  contextMenuPositionOptions={{ bMatchWidth: true }}
+                  onChange={(option) =>
+                    setFilter({ timeRange: option.data as TimeRangeFilter })
+                  }
+                />
+              </div>
             </div>
 
             <div className="oac-pills" role="tablist">

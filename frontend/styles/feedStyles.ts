@@ -13,6 +13,7 @@ const FEED_CSS = `
   box-sizing: border-box;
   margin-bottom: 24px;
   font-family: "Motiva Sans", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
   color: #dfe3e6;
 }
 
@@ -173,85 +174,23 @@ const FEED_CSS = `
 }
 
 .oac-search-wrap {
-  position: relative;
   flex: 1 1 220px;
   min-width: 180px;
-  display: flex;
-  align-items: center;
 }
 
-.oac-search-icon {
-  position: absolute;
-  left: 10px;
-  width: 14px;
-  height: 14px;
-  color: #7c8996;
-  pointer-events: none;
-}
-
-.oac-search-input {
+.oac-search-wrap > * {
   width: 100%;
-  height: 32px;
-  padding: 0 30px 0 31px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-  background: rgba(12, 17, 23, 0.72);
-  color: #eef2f5;
-  font-size: 13px;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  margin: 0 !important;
 }
 
-.oac-search-input::placeholder {
-  color: #73808c;
+.oac-time-dropdown {
+  min-width: 150px;
+  flex-shrink: 0;
+  font-size: 14px;
 }
 
-.oac-search-input:focus {
-  border-color: rgba(102, 192, 244, 0.65);
-  background: rgba(12, 17, 23, 0.92);
-}
-
-.oac-search-clear {
-  position: absolute;
-  right: 6px;
-  width: 20px;
-  height: 20px;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: #8f98a0;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.oac-search-clear:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.oac-select {
-  height: 32px;
-  padding: 0 26px 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-  background-color: rgba(12, 17, 23, 0.72);
-  color: #dce4eb;
-  font-size: 12.5px;
-  font-family: inherit;
-  cursor: pointer;
-  outline: none;
-  color-scheme: dark;
-  transition: border-color 0.15s ease;
-}
-
-.oac-select:focus,
-.oac-select:hover {
-  border-color: rgba(102, 192, 244, 0.55);
+.oac-time-dropdown .DialogDropDown_Arrow {
+  flex-shrink: 0;
 }
 
 .oac-pills {
