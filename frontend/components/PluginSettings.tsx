@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { getMessages, resolveUILocale } from "../i18n";
+import { getMessages, isChineseUILocale } from "../i18n";
 import { getSettings, subscribeSettings, updateSettings } from "../settings";
 import { getSteamLanguage } from "../steam/context";
 import { clearAllFeedCache } from "../steam/eventsApi";
@@ -10,7 +10,7 @@ export function PluginSettingsPanel(): React.ReactElement {
   const steamLanguage = useMemo(() => getSteamLanguage(), []);
   const messages = useMemo(() => getMessages(steamLanguage), [steamLanguage]);
   const isChineseLocale = useMemo(
-    () => resolveUILocale(steamLanguage) !== "en-US",
+    () => isChineseUILocale(steamLanguage),
     [steamLanguage]
   );
   const [settings, setSettings] = useState<PluginSettings>(() => getSettings());

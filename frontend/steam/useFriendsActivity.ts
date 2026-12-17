@@ -497,18 +497,23 @@ export function useFriendsActivity({
   }, [nativeActivityEl, onShowNativeActivityChange]);
 
   const refresh = useCallback(async () => {
+    const token = tokenRef.current;
     exhaustedRef.current = false;
     loadingRef.current = true;
     setExhausted(false);
     setLoading(true);
     try {
       await refreshNativeFriendsActivity(appid, ownerDoc);
+      if (token !== tokenRef.current) return;
       await waitForNextFrame(ownerDoc);
+      if (token !== tokenRef.current) return;
       syncDom(true);
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
-      syncDom(false);
+      if (token === tokenRef.current) {
+        loadingRef.current = false;
+        setLoading(false);
+        syncDom(false);
+      }
     }
   }, [appid, ownerDoc, syncDom]);
 

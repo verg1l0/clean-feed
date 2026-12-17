@@ -8,7 +8,10 @@ import {
 import {
   buildSteamLangListParam,
   getMessages,
+  isChineseUILocale,
+  LOCALES,
   resolveUILocale,
+  SUPPORTED_UI_LOCALES,
 } from "../frontend/i18n";
 import {
   convertChinesePlainText,
@@ -79,13 +82,60 @@ describe("multilingual fallback & UI locale", () => {
     expect(buildSteamLangListParam("english")).toBe("0");
   });
 
-  test("selects zh-CN, zh-TW, or en-US UI locale", () => {
+  test("resolves all 10 built-in UI locales and falls back to en-US for others", () => {
     expect(resolveUILocale("schinese")).toBe("zh-CN");
+    expect(resolveUILocale("sc_schinese")).toBe("zh-CN");
     expect(resolveUILocale("tchinese")).toBe("zh-TW");
-    expect(resolveUILocale("russian")).toBe("en-US");
-    expect(resolveUILocale("japanese")).toBe("en-US");
+    expect(resolveUILocale("russian")).toBe("ru-RU");
+    expect(resolveUILocale("japanese")).toBe("ja-JP");
+    expect(resolveUILocale("koreana")).toBe("ko-KR");
+    expect(resolveUILocale("korean")).toBe("ko-KR");
+    expect(resolveUILocale("german")).toBe("de-DE");
+    expect(resolveUILocale("french")).toBe("fr-FR");
+    expect(resolveUILocale("spanish")).toBe("es-ES");
+    expect(resolveUILocale("latam")).toBe("es-ES");
+    expect(resolveUILocale("brazilian")).toBe("pt-BR");
+    expect(resolveUILocale("portuguese")).toBe("pt-BR");
+    expect(resolveUILocale("english")).toBe("en-US");
+    expect(resolveUILocale("polish")).toBe("en-US");
+    expect(resolveUILocale("thai")).toBe("en-US");
     expect(getMessages("tchinese").sectionTitle).toBe("官方動態");
-    expect(getMessages("russian").sectionTitle).toBe("Official Activity");
+    expect(getMessages("russian").friendsTabTitle).toBe("Друзья");
+    expect(getMessages("japanese").friendsTabTitle).toBe("フレンド");
+    expect(getMessages("polish").sectionTitle).toBe("Official Activity");
+    expect(isChineseUILocale("schinese")).toBe(true);
+    expect(isChineseUILocale("sc_schinese")).toBe(true);
+    expect(isChineseUILocale("tchinese")).toBe(true);
+    expect(isChineseUILocale("english")).toBe(false);
+    expect(isChineseUILocale("russian")).toBe(false);
+    expect(isChineseUILocale("japanese")).toBe(false);
+    expect(isChineseUILocale("german")).toBe(false);
+  });
+
+  test("all 10 built-in locales define complete non-empty UI strings and all 36 event types", () => {
+    expect(SUPPORTED_UI_LOCALES).toHaveLength(10);
+    for (const locale of SUPPORTED_UI_LOCALES) {
+      const msg = LOCALES[locale];
+      expect(msg.sectionTitle.trim().length).toBeGreaterThan(0);
+      expect(msg.friendsTabTitle.trim().length).toBeGreaterThan(0);
+      expect(msg.sectionBadge(12, true)).toContain("12+");
+      expect(msg.sectionBadge(12, false)).toContain("12");
+      expect(msg.yearOption(2026)).toContain("2026");
+      expect(msg.autoSearchingOlder(40)).toContain("40");
+      expect(msg.continueSearchOlder(40)).toContain("40");
+      expect(msg.noFilterMatchesHint(40)).toContain("40");
+      expect(msg.endOfFeed(15)).toContain("15");
+      expect(msg.friendsSearchOlder.trim().length).toBeGreaterThan(0);
+      expect(msg.friendsNoMatchesRecent.trim().length).toBeGreaterThan(0);
+      for (const cat of FRIEND_ACTIVITY_CATEGORIES) {
+        expect(msg.friendsCategories[cat].trim().length).toBeGreaterThan(0);
+      }
+      for (let typeId = 1; typeId <= 36; typeId += 1) {
+        expect((msg.eventTypes[typeId] ?? "").trim().length).toBeGreaterThan(0);
+      }
+      expect(msg.specialTagLabels.steam_award_nomination_request.trim().length).toBeGreaterThan(0);
+      expect(msg.specialTagLabels.steam_award_vote_request.trim().length).toBeGreaterThan(0);
+    }
   });
 });
 

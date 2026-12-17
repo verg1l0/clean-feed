@@ -46,6 +46,7 @@ const FEED_CSS = `
 .oac-mode-tabs {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 2px;
   padding: 2px;
   border-radius: 4px;
@@ -95,6 +96,9 @@ const FEED_CSS = `
   font-size: 12px;
   color: #66c0f4;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .oac-header-count {
@@ -104,10 +108,12 @@ const FEED_CSS = `
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .oac-header-rule {
   flex: 1;
+  min-width: 12px;
   height: 1px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02));
 }
@@ -115,6 +121,7 @@ const FEED_CSS = `
 .oac-header-actions {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
 }
 
@@ -130,6 +137,8 @@ const FEED_CSS = `
   background: rgba(103, 112, 123, 0.16);
   color: #b8c4d0;
   font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -263,6 +272,7 @@ const FEED_CSS = `
   background: rgba(255, 255, 255, 0.04);
   color: #a9b4be;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -469,6 +479,7 @@ const FEED_CSS = `
   color: #e4eaef;
   font-size: 13px;
   font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -546,7 +557,8 @@ const FEED_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   padding: 12px 16px;
   background: rgba(10, 15, 21, 0.55);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);

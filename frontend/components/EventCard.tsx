@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { formatEventDate, getEventDisplayLabel, type Messages } from "../i18n";
 import { buildContextualSnippet, splitSearchTerms } from "../steam/eventsApi";
 import type { OfficialEvent } from "../types";
@@ -48,6 +48,10 @@ export function EventCard({
   onOpen,
 }: EventCardProps): React.ReactElement {
   const [imageBroken, setImageBroken] = useState(false);
+
+  useEffect(() => {
+    setImageBroken(false);
+  }, [event.imageUrl]);
 
   const showThumb = Boolean(event.imageUrl) && !imageBroken;
   const typeLabel = getEventDisplayLabel(event, messages);

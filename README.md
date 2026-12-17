@@ -18,7 +18,7 @@ Steam's game detail page mixes developer announcements and patch notes together 
   - Relative date range (`Last 7/30/90/365 days`) and per-year filtering, loading older announcements automatically as you browse or filter.
   - Hides Steam's Featured highlight banner above the feed by default (configurable in settings).
 - **Friends Activity (optional tab)**
-  - Filters out duplicate official announcements and empty date headers while keeping Steam's native social features intact (status updates, likes, comments, and screenshot viewer).
+  - Removes duplicate official announcements from the Friends view while keeping Steam's native social features intact (status updates, likes, comments, and screenshot viewer).
   - 5 categories ordered by spoiler risk (`Games & Cards`, `Achievements`, `Screenshots & Videos`, `Reviews & Status`, `All`), defaulting to `Games & Cards` (customizable in settings) to avoid accidental spoilers from unflagged screenshots, reviews, or achievements.
   - Can be disabled completely in settings for an official-only feed.
 - **In-Library Reading**
@@ -26,10 +26,10 @@ Steam's game detail page mixes developer announcements and patch notes together 
   - Optional built-in reader overlay for stepping through filtered results, plus direct links to Steam News Hub.
 - **Localization**
   - Follows your Steam client language with automatic fallbacks (`zh-CN → zh-TW → en`, `zh-TW → zh-CN → en`, or `<language> → en`).
-  - Optional character-level Traditional ↔ Simplified Chinese conversion (`opencc-js`, preserving proper nouns and BBCode) synced into Steam's native event overlay on Chinese locales.
-  - Plugin interface available in English, Simplified Chinese, and Traditional Chinese.
+  - Optional Traditional ↔ Simplified Chinese script conversion (via `opencc-js`, preserving regional game terminology and BBCode) synced into Steam's native event overlay on Chinese locales.
+  - Plugin interface available in 10 languages (`English`, `简体中文`, `繁體中文`, `Русский`, `日本語`, `한국어`, `Deutsch`, `Français`, `Español`, `Português (BR)`), with English fallback for other Steam languages. Community translation PRs are welcome—see [frontend/locales/en-US.ts](frontend/locales/en-US.ts).
 - **Skin-Friendly & Update-Resilient**
-  - Compatible with any Steam theme and locates Library sections structurally via React Fiber rather than hashed CSS class names.
+  - Compatible with any Steam theme and locates Library sections structurally rather than relying on hashed CSS class names.
 
 ![Clean Feed category and time range filtering inside Steam Library](docs/screenshots/events-en.webp)
 
@@ -80,7 +80,8 @@ bun run dev
 ├── frontend/
 │   ├── index.tsx                   # Plugin entry, window lifecycle, and settings registration
 │   ├── types.ts                    # Shared data models and settings types
-│   ├── i18n.ts                     # UI localization (en-US / zh-CN / zh-TW) & Steam language mapping
+│   ├── i18n.ts                     # Steam language mapping, date formatting & locale lookup
+│   ├── locales/                    # Modular UI translations (10 built-in languages; PRs welcome)
 │   ├── settings.ts                 # Settings persistence and subscription store
 │   ├── steam/
 │   │   ├── context.ts              # Steam window discovery and native event overlay helpers
