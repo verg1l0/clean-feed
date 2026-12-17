@@ -10,17 +10,18 @@ export const FRIEND_ACTIVITY_CATEGORIES: FriendActivityCategory[] = [
 ];
 
 /**
- * Safe limits for Friends tab history loading.
- * Steam's own initial FetchLatestActivity already fetches up to 100 items (DW = 100) in the background
- * as soon as the game page opens. Forcing extra FetchActivityHistory calls downloads full HTTP previews
- * for every hidden historical official announcement (~5s+ bottleneck).
- * Therefore we render Steam's preloaded 100-item cache immediately (0ms) and only run 1 small
- * 20-item probe automatically if the initial cache contained zero friend items within the past 180 days.
+ * Limits for Friends tab history loading.
+ * Because `fetchOlderNativeFriendsActivity` skips HTTP preview fetches for hidden official
+ * announcements (`PostedAnnouncement = 1002`), fetching 100-item batches over Steam's CM
+ * connection completes in a few hundred milliseconds instead of 5+ seconds.
+ * On first open we render Steam's preloaded cache immediately (0ms) and run up to 2 fast
+ * 100-item batches to cover up to 1 year of history without forcing manual clicks; mega-active
+ * games beyond ~300 items continue seamlessly via downward-scroll auto-load.
  */
-export const FRIENDS_FETCH_BATCH_SIZE = 20;
-export const MAX_FRIENDS_EMPTY_PROBE_FETCHES = 1;
-export const MAX_FRIENDS_PROBE_AGE_SECONDS = 180 * 86400;
-/** Stop automatic scroll fetching once native timeline crosses older than 1 year. */
+export const FRIENDS_FETCH_BATCH_SIZE = 100;
+export const MAX_FRIENDS_INITIAL_FETCHES = 2;
+export const MAX_FRIENDS_PURE_OFFICIAL_FETCHES = 2;
+/** Stop automatic fetching once native timeline crosses older than 1 year. */
 export const MAX_FRIENDS_AUTO_AGE_SECONDS = 365 * 86400;
 
 export function isFriendHistoryPastAgeLimit(
@@ -50,13 +51,12 @@ export type FriendsInitialLoadDecision =
   | { action: "done"; exhausted: boolean };
 
 /**
- * Pure decision for Friends tab initial loading:
- * - If Steam has no more history, timeline is older than 1 year, or a probe returned 0 new friend items ->
- *   done with `exhausted: true` (disables further scroll fetches).
- * - If Steam's preloaded 100-item cache already has friend activity (`cachedFriendCount > 0`) ->
- *   done immediately with zero extra network calls (`0ms` open!).
- * - Only when `cachedFriendCount === 0` and timeline is still recent (< 180 days, e.g. buried under
- *   a burst of recent hotfixes), run at most 1 small 20-item probe.
+ * Pure decision for Friends tab initial fast-fill loading:
+ * - Stops with `exhausted: true` when Steam has no more history, timeline crosses 1 year,
+ *   or 2 consecutive 100-item batches returned zero new friend events.
+ * - Otherwise runs up to `MAX_FRIENDS_INITIAL_FETCHES` (2) fast 100-item batches on first open
+ *   so sparse categories (like Games & Cards or Reviews) show up to a full year right away,
+ *   then yields to passive downward-scroll loading (`exhausted: false`) for mega-active games.
  */
 export function evaluateFriendsInitialLoad(
   input: FriendsInitialLoadInput
@@ -67,27 +67,13 @@ export function evaluateFriendsInitialLoad(
 
   if (
     isFriendHistoryPastAgeLimit(input.oldestActivityTime, input.nowSeconds) ||
-    input.consecutivePureOfficialFetches >= 1
+    input.consecutivePureOfficialFetches >= MAX_FRIENDS_PURE_OFFICIAL_FETCHES
   ) {
     return { action: "done", exhausted: true };
   }
 
-  if (input.cachedFriendCount > 0) {
+  if (input.fetchesDone >= MAX_FRIENDS_INITIAL_FETCHES) {
     return { action: "done", exhausted: false };
-  }
-
-  if (
-    isFriendHistoryPastAgeLimit(
-      input.oldestActivityTime,
-      input.nowSeconds,
-      MAX_FRIENDS_PROBE_AGE_SECONDS
-    )
-  ) {
-    return { action: "done", exhausted: true };
-  }
-
-  if (input.fetchesDone >= MAX_FRIENDS_EMPTY_PROBE_FETCHES) {
-    return { action: "done", exhausted: true };
   }
 
   return { action: "fetch" };
@@ -140,15 +126,24 @@ export function createEmptyFriendsSummary(): FriendsFilterSummary {
   };
 }
 
+interface SteamActivityEventDetailLike extends NativeActivityEventLike {
+  LoadDetails?: () => Promise<boolean> | boolean;
+}
+
 interface SteamAppActivityDayLike {
   events?: NativeActivityEventLike[];
+  allEvents?: SteamActivityEventDetailLike[];
 }
 
 interface SteamAppActivityLike {
   appActivityByDay?: SteamAppActivityDayLike[];
+  m_mapActivityByDay?: {
+    forEach: (cb: (day: SteamAppActivityDayLike) => void) => void;
+  };
   m_bNoMoreHistoryAvailable?: boolean;
   m_rtOldestActivityTime?: number;
   GetOldestActivityTime?: () => number;
+  LoadDetails?: () => Promise<boolean>;
 }
 
 interface SteamAppActivityStoreLike {
@@ -317,6 +312,71 @@ export async function refreshNativeFriendsActivity(
   }
 }
 
+/**
+ * Runs a Steam `FetchActivityHistory` call while temporarily scoping `activity.LoadDetails`
+ * so hidden official announcements (`PostedAnnouncement = 1002`) skip their slow
+ * `store.steampowered.com` HTTP preview fetches.
+ *
+ * Friend event details — including screenshot thumbnails (`Screenshot = 13` via batched CM
+ * `GetDetails`) and all other friend event types — run completely untouched.
+ * If Steam ever changes the internal `m_mapActivityByDay` / `LoadDetails` shape, this falls
+ * back transparently to Steam's original `LoadDetails`.
+ */
+export async function runWithFastFriendsDetails<T>(
+  activity: SteamAppActivityLike | null | undefined,
+  task: () => Promise<T>
+): Promise<T> {
+  if (
+    !activity ||
+    typeof activity.LoadDetails !== "function" ||
+    !activity.m_mapActivityByDay ||
+    typeof activity.m_mapActivityByDay.forEach !== "function"
+  ) {
+    return task();
+  }
+
+  const originalLoadDetails = activity.LoadDetails;
+  const hadOwnLoadDetails = Object.prototype.hasOwnProperty.call(activity, "LoadDetails");
+
+  const fastLoadDetails = async function (this: SteamAppActivityLike): Promise<boolean> {
+    const dayMap = this.m_mapActivityByDay;
+    if (!dayMap || typeof dayMap.forEach !== "function") {
+      return originalLoadDetails.call(this);
+    }
+
+    const pending: Array<Promise<boolean> | boolean> = [];
+    dayMap.forEach((day) => {
+      const list = Array.isArray(day?.allEvents)
+        ? day.allEvents
+        : Array.isArray(day?.events)
+          ? (day.events as SteamActivityEventDetailLike[])
+          : [];
+      for (const ev of list) {
+        if (!ev || typeof ev.LoadDetails !== "function") continue;
+        if (ev.eEventType === STEAM_USER_NEWS_TYPE.PostedAnnouncement) continue;
+        pending.push(ev.LoadDetails());
+      }
+    });
+
+    if (pending.length === 0) return false;
+    const results = await Promise.allSettled(pending);
+    return results.some((r) => r.status === "fulfilled" && Boolean(r.value));
+  };
+
+  activity.LoadDetails = fastLoadDetails;
+  try {
+    return await task();
+  } finally {
+    if (activity.LoadDetails === fastLoadDetails) {
+      if (hadOwnLoadDetails) {
+        activity.LoadDetails = originalLoadDetails;
+      } else {
+        delete activity.LoadDetails;
+      }
+    }
+  }
+}
+
 export async function fetchOlderNativeFriendsActivity(
   appid: number,
   ownerDoc?: Document,
@@ -325,7 +385,11 @@ export async function fetchOlderNativeFriendsActivity(
   const store = getAppActivityStore(ownerDoc);
   if (!store || typeof store.FetchActivityHistory !== "function") return false;
   try {
-    await store.FetchActivityHistory(appid, count);
+    const activity =
+      typeof store.GetAppActivity === "function" ? store.GetAppActivity(appid) : undefined;
+    await runWithFastFriendsDetails(activity, async () => {
+      await store.FetchActivityHistory!(appid, count);
+    });
     return true;
   } catch {
     return false;

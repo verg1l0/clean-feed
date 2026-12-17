@@ -33,6 +33,8 @@ Steam 游戏详情页默认将官方公告、更新日志与好友成就、截�
 
 ![Clean Feed 分类筛选、时间范围菜单与中英文自动回退](docs/screenshots/events-zh.webp)
 
+![Clean Feed 好友动态标签页按类型聚合不同日期的好友截图](docs/screenshots/friends-zh.webp)
+
 ## 环境要求
 
 - Steam 桌面客户端（已实机验证：Windows 稳定版与 Beta 版）

@@ -91,13 +91,10 @@ const FEED_CSS = `
   margin-bottom: 8px;
 }
 
-.oac-friends-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 2px 2px;
+.oac-header-loading {
   font-size: 12px;
   color: #66c0f4;
+  white-space: nowrap;
 }
 
 .oac-header-count {

@@ -9,11 +9,26 @@ import {
   FRIENDS_FETCH_BATCH_SIZE,
   getNativeFriendsMeta,
   isFriendHistoryPastAgeLimit,
+  MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
   refreshNativeFriendsActivity,
   type FriendsFilterSummary,
+  type NativeFriendsMeta,
 } from "./friendsActivity";
 
 const SCROLL_BUFFER_PX = 320;
+const MAX_SCROLL_BURST = 2;
+const MAX_EMPTY_SEARCH_BATCHES = 3;
+
+function didHistoryStall(before: NativeFriendsMeta, after: NativeFriendsMeta): boolean {
+  const oldestMoved =
+    after.oldestActivityTime !== null &&
+    (before.oldestActivityTime === null || after.oldestActivityTime < before.oldestActivityTime);
+  return (
+    !oldestMoved &&
+    after.cachedFriendCount <= before.cachedFriendCount &&
+    after.cachedDayCount <= before.cachedDayCount
+  );
+}
 
 function areFriendsSummariesEqual(a: FriendsFilterSummary, b: FriendsFilterSummary): boolean {
   return (
@@ -55,13 +70,15 @@ export interface UseFriendsActivityResult {
   canLoadMore: boolean;
   showEmptyBox: boolean;
   refresh: () => Promise<void>;
+  searchOlder: () => Promise<void>;
 }
 
 /**
  * Manages the Friends Activity tab lifecycle:
- * - Opens immediately from Steam's preloaded 100-item cache (0ms)
+ * - Reveals Steam's preloaded cache immediately (0ms) and fast-fills up to 2 x 100-item
+ *   batches while skipping hidden official announcement HTTP fetches
  * - Filters out official announcements and empty day groups before paint (zero flicker)
- * - Loads older history automatically on downward scroll up to 1 year or first empty batch
+ * - Continues loading older history automatically on genuine downward scroll up to 1 year
  */
 export function useFriendsActivity({
   appid,
@@ -192,12 +209,12 @@ export function useFriendsActivity({
         return;
       }
 
-      const before = getNativeFriendsMeta(appid, ownerDoc);
-      const nowSec = Math.floor(Date.now() / 1000);
+      const initialMeta = getNativeFriendsMeta(appid, ownerDoc);
+      const initialNow = Math.floor(Date.now() / 1000);
       if (
-        !before.storeAvailable ||
-        !before.hasMoreHistory ||
-        isFriendHistoryPastAgeLimit(before.oldestActivityTime, nowSec)
+        !initialMeta.storeAvailable ||
+        !initialMeta.hasMoreHistory ||
+        isFriendHistoryPastAgeLimit(initialMeta.oldestActivityTime, initialNow)
       ) {
         exhaustedRef.current = true;
         setExhausted(true);
@@ -206,32 +223,58 @@ export function useFriendsActivity({
 
       loadingRef.current = true;
       setLoading(true);
+      let consecutivePureOfficial = 0;
       try {
-        const ok = await fetchOlderNativeFriendsActivity(
-          appid,
-          ownerDoc,
-          FRIENDS_FETCH_BATCH_SIZE
-        );
-        if (!ok || token !== tokenRef.current) return;
+        for (let step = 0; step < MAX_SCROLL_BURST; step += 1) {
+          if (token !== tokenRef.current || exhaustedRef.current) break;
 
-        const after = getNativeFriendsMeta(appid, ownerDoc);
-        const afterNow = Math.floor(Date.now() / 1000);
-        const hitEnd =
-          !after.hasMoreHistory ||
-          after.cachedFriendCount <= before.cachedFriendCount ||
-          isFriendHistoryPastAgeLimit(after.oldestActivityTime, afterNow);
+          const before = getNativeFriendsMeta(appid, ownerDoc);
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (
+            !before.storeAvailable ||
+            !before.hasMoreHistory ||
+            isFriendHistoryPastAgeLimit(before.oldestActivityTime, nowSec)
+          ) {
+            exhaustedRef.current = true;
+            setExhausted(true);
+            break;
+          }
 
-        if (hitEnd) {
-          exhaustedRef.current = true;
-          setExhausted(true);
+          const ok = await fetchOlderNativeFriendsActivity(
+            appid,
+            ownerDoc,
+            FRIENDS_FETCH_BATCH_SIZE
+          );
+          if (!ok || token !== tokenRef.current) break;
+
+          const after = getNativeFriendsMeta(appid, ownerDoc);
+          const afterNow = Math.floor(Date.now() / 1000);
+          consecutivePureOfficial =
+            after.cachedFriendCount > before.cachedFriendCount ? 0 : consecutivePureOfficial + 1;
+          const hitEnd =
+            !after.hasMoreHistory ||
+            didHistoryStall(before, after) ||
+            consecutivePureOfficial >= MAX_FRIENDS_PURE_OFFICIAL_FETCHES ||
+            isFriendHistoryPastAgeLimit(after.oldestActivityTime, afterNow);
+
+          if (hitEnd) {
+            exhaustedRef.current = true;
+            setExhausted(true);
+          }
+
+          await waitForNextFrame(ownerDoc);
+          if (token !== tokenRef.current) return;
+          syncDom(true);
+          await waitForNextFrame(ownerDoc);
+          if (token !== tokenRef.current) return;
+          syncDom(true);
+
+          if (hitEnd || !nativeActivityEl.isConnected) break;
+          const rect = nativeActivityEl.getBoundingClientRect();
+          if (rect.bottom > win.innerHeight + SCROLL_BUFFER_PX) {
+            break;
+          }
         }
-
-        await waitForNextFrame(ownerDoc);
-        if (token !== tokenRef.current) return;
-        syncDom(true);
-        await waitForNextFrame(ownerDoc);
-        if (token !== tokenRef.current) return;
-        syncDom(true);
       } finally {
         if (token === tokenRef.current) {
           loadingRef.current = false;
@@ -240,8 +283,50 @@ export function useFriendsActivity({
       }
     };
 
-    const handleScroll = () => {
-      if (token !== tokenRef.current || loadingRef.current || exhaustedRef.current) {
+    const lastScrollTops = new WeakMap<EventTarget, number>();
+    const readScrollTop = (target: EventTarget): number | null => {
+      if (target === ownerDoc) {
+        return ownerDoc.documentElement?.scrollTop ?? ownerDoc.body?.scrollTop ?? 0;
+      }
+      if (target && typeof (target as HTMLElement).scrollTop === "number") {
+        return (target as HTMLElement).scrollTop;
+      }
+      return null;
+    };
+    lastScrollTops.set(ownerDoc, readScrollTop(ownerDoc) ?? 0);
+    for (let p = nativeActivityEl.parentElement; p; p = p.parentElement) {
+      lastScrollTops.set(p, p.scrollTop);
+    }
+
+    const handleScroll = (event: Event) => {
+      if (token !== tokenRef.current) {
+        return;
+      }
+      // Only react to scroll events from the actual container wrapping nativeActivityEl
+      // (ignore scrolling in the left Steam library sidebar or unrelated panels).
+      const target = event.target;
+      if (
+        !target ||
+        (target !== ownerDoc &&
+          target !== ownerDoc.documentElement &&
+          target !== ownerDoc.body &&
+          !(
+            typeof (target as Node).contains === "function" &&
+            (target as Node).contains(nativeActivityEl)
+          ))
+      ) {
+        return;
+      }
+      const currentTop = readScrollTop(target);
+      if (currentTop !== null) {
+        const prevTop = lastScrollTops.get(target);
+        lastScrollTops.set(target, currentTop);
+        // Only trigger on genuine downward scroll; ignore upward scrolling or browser scrollTop clamping.
+        if (prevTop !== undefined && currentTop <= prevTop) {
+          return;
+        }
+      }
+      if (loadingRef.current || exhaustedRef.current) {
         return;
       }
       if (scrollRafId !== null) return;
@@ -307,11 +392,17 @@ export function useFriendsActivity({
       setInitialLoading(false);
       onShowNativeActivityChange(true);
     } else {
-      // Only show loading state when Steam's initial cache hasn't hydrated yet or has 0 friend items.
+      const hasCachedCards = initialCheck.meta.cachedDayCount > 0;
       loadingRef.current = true;
-      setInitialLoading(true);
       setLoading(true);
-      onShowNativeActivityChange(false);
+      if (hasCachedCards) {
+        // Reveal preloaded cache at 0ms while fast-filling older batches in the background.
+        setInitialLoading(false);
+        onShowNativeActivityChange(true);
+      } else {
+        setInitialLoading(true);
+        onShowNativeActivityChange(false);
+      }
 
       void (async () => {
         let fetchesDone = 0;
@@ -343,10 +434,7 @@ export function useFriendsActivity({
               break;
             }
 
-            const beforeFriends = meta.cachedFriendCount;
-            const beforeTotal = meta.cachedTotalCount;
-            const beforeDays = meta.cachedDayCount;
-
+            const before = meta;
             const ok = await fetchOlderNativeFriendsActivity(
               appid,
               ownerDoc,
@@ -356,7 +444,7 @@ export function useFriendsActivity({
             fetchesDone += 1;
 
             meta = getNativeFriendsMeta(appid, ownerDoc);
-            if (meta.cachedTotalCount <= beforeTotal && meta.cachedDayCount <= beforeDays) {
+            if (didHistoryStall(before, meta)) {
               exhaustedRef.current = true;
               setExhausted(true);
               hydratedAppRef.current = appid;
@@ -364,7 +452,14 @@ export function useFriendsActivity({
             }
 
             consecutivePureOfficial =
-              meta.cachedFriendCount > beforeFriends ? 0 : consecutivePureOfficial + 1;
+              meta.cachedFriendCount > before.cachedFriendCount ? 0 : consecutivePureOfficial + 1;
+
+            await waitForNextFrame(ownerDoc);
+            if (token !== tokenRef.current) return;
+            syncDom(true);
+            await waitForNextFrame(ownerDoc);
+            if (token !== tokenRef.current) return;
+            syncDom(true);
           }
 
           if (token !== tokenRef.current) return;
@@ -373,6 +468,7 @@ export function useFriendsActivity({
           if (token !== tokenRef.current) return;
         } finally {
           if (token === tokenRef.current) {
+            hydratedAppRef.current = appid;
             loadingRef.current = false;
             syncDom(true);
             setLoading(false);
@@ -416,6 +512,66 @@ export function useFriendsActivity({
     }
   }, [appid, ownerDoc, syncDom]);
 
+  const searchOlder = useCallback(async () => {
+    if (loadingRef.current || exhaustedRef.current || !nativeActivityEl) return;
+    const token = tokenRef.current;
+    loadingRef.current = true;
+    setLoading(true);
+    let consecutivePureOfficial = 0;
+
+    try {
+      for (let step = 0; step < MAX_EMPTY_SEARCH_BATCHES; step += 1) {
+        if (token !== tokenRef.current || exhaustedRef.current) break;
+        const before = getNativeFriendsMeta(appid, ownerDoc);
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (
+          !before.storeAvailable ||
+          !before.hasMoreHistory ||
+          isFriendHistoryPastAgeLimit(before.oldestActivityTime, nowSec)
+        ) {
+          exhaustedRef.current = true;
+          setExhausted(true);
+          break;
+        }
+
+        const ok = await fetchOlderNativeFriendsActivity(appid, ownerDoc, FRIENDS_FETCH_BATCH_SIZE);
+        if (!ok || token !== tokenRef.current) break;
+
+        const after = getNativeFriendsMeta(appid, ownerDoc);
+        const afterNow = Math.floor(Date.now() / 1000);
+        consecutivePureOfficial =
+          after.cachedFriendCount > before.cachedFriendCount ? 0 : consecutivePureOfficial + 1;
+        const hitEnd =
+          !after.hasMoreHistory ||
+          didHistoryStall(before, after) ||
+          consecutivePureOfficial >= MAX_FRIENDS_PURE_OFFICIAL_FETCHES ||
+          isFriendHistoryPastAgeLimit(after.oldestActivityTime, afterNow);
+
+        if (hitEnd) {
+          exhaustedRef.current = true;
+          setExhausted(true);
+        }
+
+        await waitForNextFrame(ownerDoc);
+        if (token !== tokenRef.current) return;
+        syncDom(true);
+        await waitForNextFrame(ownerDoc);
+        if (token !== tokenRef.current) return;
+        const synced = syncDom(true);
+
+        if (hitEnd || synced.summary.visibleCount > 0) {
+          break;
+        }
+      }
+    } finally {
+      if (token === tokenRef.current) {
+        loadingRef.current = false;
+        setLoading(false);
+        syncDom(false);
+      }
+    }
+  }, [appid, ownerDoc, nativeActivityEl, syncDom]);
+
   const canLoadMore = hasMore && !exhausted;
   const showEmptyBox =
     !initialLoading &&
@@ -432,5 +588,6 @@ export function useFriendsActivity({
     canLoadMore,
     showEmptyBox,
     refresh,
+    searchOlder,
   };
 }

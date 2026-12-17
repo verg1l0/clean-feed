@@ -33,6 +33,8 @@ Steam's game detail page mixes developer announcements and patch notes together 
 
 ![Clean Feed category and time range filtering inside Steam Library](docs/screenshots/events-en.webp)
 
+![Clean Feed Friends tab filtering screenshots across dates with official announcements removed](docs/screenshots/friends-en.webp)
+
 ## Requirements
 
 - Steam Desktop Client (verified on Windows Stable & Beta)

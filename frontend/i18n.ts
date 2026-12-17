@@ -150,6 +150,8 @@ export interface Messages {
   friendsNoEvents: string;
   friendsNoGamesCards: string;
   friendsNoMatches: string;
+  friendsNoMatchesRecent: string;
+  friendsSearchOlder: string;
   friendsShowAll: string;
   searchPlaceholder: string;
   clearSearch: string;
@@ -216,6 +218,8 @@ const ZH_CN: Messages = {
   friendsNoEvents: "已加载的记录中暂时没有好友动态。",
   friendsNoGamesCards: "暂无入库、游玩或卡牌记录，可点击上方分类查看成就、截图或评测。",
   friendsNoMatches: "当前分类下暂时没有好友动态，可切换其他分类查看。",
+  friendsNoMatchesRecent: "近期记录中暂无此分类动态，可继续往更早查找或切换其他分类。",
+  friendsSearchOlder: "查找更早记录",
   friendsShowAll: "查看全部",
   searchPlaceholder: "搜索标题或正文关键词…",
   clearSearch: "清空搜索",
@@ -330,6 +334,8 @@ const ZH_TW: Messages = {
   friendsNoEvents: "已載入的紀錄中目前沒有好友動態。",
   friendsNoGamesCards: "目前沒有入庫、遊玩或卡片紀錄，可點擊上方分類檢視成就、螢幕擷圖或評論。",
   friendsNoMatches: "目前分類下沒有好友動態，可切換其他分類檢視。",
+  friendsNoMatchesRecent: "近期紀錄中目前沒有此分類動態，可繼續往更早尋找或切換其他分類。",
+  friendsSearchOlder: "尋找更早紀錄",
   friendsShowAll: "檢視全部",
   searchPlaceholder: "搜尋標題或內文關鍵字…",
   clearSearch: "清除搜尋",
@@ -444,6 +450,8 @@ const EN_US: Messages = {
   friendsNoEvents: "No friend activity in the loaded history yet.",
   friendsNoGamesCards: "No library, first-play, or card activity yet. Pick a category above to view achievements, screenshots, or reviews.",
   friendsNoMatches: "No friend activity in this category yet.",
+  friendsNoMatchesRecent: "No matching friend activity in recent history. Search older activity or switch categories.",
+  friendsSearchOlder: "Search older activity",
   friendsShowAll: "Show all",
   searchPlaceholder: "Search titles or patch notes…",
   clearSearch: "Clear search",

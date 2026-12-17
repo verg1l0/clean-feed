@@ -34,8 +34,9 @@ import {
   FRIEND_ACTIVITY_CATEGORIES,
   isFriendHistoryPastAgeLimit,
   MAX_FRIENDS_AUTO_AGE_SECONDS,
-  MAX_FRIENDS_EMPTY_PROBE_FETCHES,
-  MAX_FRIENDS_PROBE_AGE_SECONDS,
+  MAX_FRIENDS_INITIAL_FETCHES,
+  MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
+  runWithFastFriendsDetails,
   STEAM_USER_NEWS_TYPE,
 } from "../frontend/steam/friendsActivity";
 import type { OfficialEvent } from "../frontend/types";
@@ -343,11 +344,11 @@ describe("friends activity classification & localization", () => {
     expect(FRIEND_ACTIVITY_CATEGORIES[FRIEND_ACTIVITY_CATEGORIES.length - 1]).toBe("all");
   });
 
-  test("Friends initial load opens immediately from preloaded cache and probes once only if empty & recent", () => {
+  test("Friends initial load fast-fills up to 2 batches and stops on 1-year limit, end of history, or pure-official streak", () => {
     const now = 1_766_000_000;
     const recentOldest = now - 60 * 86400;
 
-    // Instant 0ms open when Steam's preloaded 100-item cache already has friend items.
+    // Runs up to MAX_FRIENDS_INITIAL_FETCHES fast batches while < 1 year and more history exists.
     expect(
       evaluateFriendsInitialLoad({
         hasMoreHistory: true,
@@ -358,33 +359,32 @@ describe("friends activity classification & localization", () => {
         oldestActivityTime: recentOldest,
         nowSeconds: now,
       })
-    ).toEqual({ action: "done", exhausted: false });
+    ).toEqual({ action: "fetch" });
 
-    // Probes once if preloaded cache has 0 friend items and timeline is still recent (< 180d).
     expect(
       evaluateFriendsInitialLoad({
         hasMoreHistory: true,
         storeAvailable: true,
-        cachedFriendCount: 0,
-        fetchesDone: 0,
+        cachedFriendCount: 120,
+        fetchesDone: 1,
         consecutivePureOfficialFetches: 0,
         oldestActivityTime: recentOldest,
         nowSeconds: now,
       })
     ).toEqual({ action: "fetch" });
 
-    // Stops immediately if 0 friend items and already older than 180d.
+    // Yields to downward-scroll auto-load after MAX_FRIENDS_INITIAL_FETCHES batches.
     expect(
       evaluateFriendsInitialLoad({
         hasMoreHistory: true,
         storeAvailable: true,
-        cachedFriendCount: 0,
-        fetchesDone: 0,
+        cachedFriendCount: 240,
+        fetchesDone: MAX_FRIENDS_INITIAL_FETCHES,
         consecutivePureOfficialFetches: 0,
-        oldestActivityTime: now - MAX_FRIENDS_PROBE_AGE_SECONDS - 10,
+        oldestActivityTime: recentOldest,
         nowSeconds: now,
       })
-    ).toEqual({ action: "done", exhausted: true });
+    ).toEqual({ action: "done", exhausted: false });
 
     // Exhausted when Steam reports no more history or crosses 1 year.
     expect(
@@ -411,18 +411,97 @@ describe("friends activity classification & localization", () => {
       })
     ).toEqual({ action: "done", exhausted: true });
 
-    // Stops probing after MAX_FRIENDS_EMPTY_PROBE_FETCHES or a pure-official page.
+    // Exhausted when MAX_FRIENDS_PURE_OFFICIAL_FETCHES consecutive batches have zero friend events.
     expect(
       evaluateFriendsInitialLoad({
         hasMoreHistory: true,
         storeAvailable: true,
         cachedFriendCount: 0,
-        fetchesDone: MAX_FRIENDS_EMPTY_PROBE_FETCHES,
-        consecutivePureOfficialFetches: 1,
+        fetchesDone: 1,
+        consecutivePureOfficialFetches: MAX_FRIENDS_PURE_OFFICIAL_FETCHES,
         oldestActivityTime: recentOldest,
         nowSeconds: now,
       })
     ).toEqual({ action: "done", exhausted: true });
+  });
+
+  test("runWithFastFriendsDetails skips PostedAnnouncement HTTP fetches while preserving screenshot details", async () => {
+    let officialCalled = 0;
+    let screenshotCalled = 0;
+    let achievementCalled = 0;
+    let originalCalled = 0;
+
+    class MockAppActivity {
+      m_mapActivityByDay = new Map([
+        [
+          1765000000,
+          {
+            allEvents: [
+              {
+                eEventType: STEAM_USER_NEWS_TYPE.PostedAnnouncement,
+                LoadDetails: async () => {
+                  officialCalled += 1;
+                  return true;
+                },
+              },
+              {
+                eEventType: STEAM_USER_NEWS_TYPE.Screenshot,
+                LoadDetails: async () => {
+                  screenshotCalled += 1;
+                  return true;
+                },
+              },
+              {
+                eEventType: STEAM_USER_NEWS_TYPE.AchievementUnlocked,
+                LoadDetails: async () => {
+                  achievementCalled += 1;
+                  return false;
+                },
+              },
+            ],
+          },
+        ],
+      ]);
+
+      async LoadDetails(): Promise<boolean> {
+        originalCalled += 1;
+        return true;
+      }
+    }
+
+    const activity = new MockAppActivity();
+    const protoLoadDetails = MockAppActivity.prototype.LoadDetails;
+
+    // During scoped call: official announcement LoadDetails is skipped; screenshot & achievement run.
+    let changed = false;
+    await runWithFastFriendsDetails(activity, async () => {
+      changed = await activity.LoadDetails();
+    });
+    expect(changed).toBe(true);
+    expect(officialCalled).toBe(0);
+    expect(screenshotCalled).toBe(1);
+    expect(achievementCalled).toBe(1);
+    expect(originalCalled).toBe(0);
+    // Prototype method is cleanly restored (no own-property residue left on instance).
+    expect(Object.prototype.hasOwnProperty.call(activity, "LoadDetails")).toBe(false);
+    expect(activity.LoadDetails).toBe(protoLoadDetails);
+
+    // Restores original LoadDetails even if task throws.
+    let threw = false;
+    try {
+      await runWithFastFriendsDetails(activity, async () => {
+        throw new Error("network");
+      });
+    } catch {
+      threw = true;
+    }
+    expect(threw).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(activity, "LoadDetails")).toBe(false);
+    expect(activity.LoadDetails).toBe(protoLoadDetails);
+
+    // Subsequent normal call uses Steam's untouched original LoadDetails.
+    await activity.LoadDetails();
+    expect(originalCalled).toBe(1);
   });
 
   test("resolveCurrentFiber switches to alternate when React double-buffering has swapped FiberRoot.current", () => {

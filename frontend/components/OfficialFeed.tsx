@@ -430,6 +430,12 @@ export function OfficialFeed({
               : messages.sectionBadge(friends.summary.counts.all, friends.canLoadMore)}
           </span>
         )}
+        {effectiveTab === "friends" &&
+          !friends.initialLoading &&
+          friends.loading &&
+          friends.summary.visibleCount > 0 && (
+            <span className="oac-header-loading">{messages.friendsLoadingOlder}</span>
+          )}
         <div className="oac-header-rule" />
         <div className="oac-header-actions">
           <button
@@ -475,9 +481,6 @@ export function OfficialFeed({
                 );
               })}
             </div>
-            {!friends.initialLoading && friends.loading && friends.summary.visibleCount > 0 && (
-              <div className="oac-friends-status">{messages.friendsLoadingOlder}</div>
-            )}
           </div>
 
           {(friends.initialLoading || (friends.loading && friends.summary.visibleCount === 0)) && (
@@ -493,21 +496,35 @@ export function OfficialFeed({
           {friends.showEmptyBox && (
             <div className="oac-state-box">
               <div className="oac-state-title">
-                {friends.category === "games_cards" && friends.summary.counts.all > 0
-                  ? messages.friendsNoGamesCards
-                  : friends.category !== "all" && friends.summary.counts.all > 0
-                    ? messages.friendsNoMatches
-                    : messages.friendsNoEvents}
+                {friends.canLoadMore
+                  ? messages.friendsNoMatchesRecent
+                  : friends.category === "games_cards" && friends.summary.counts.all > 0
+                    ? messages.friendsNoGamesCards
+                    : friends.category !== "all" && friends.summary.counts.all > 0
+                      ? messages.friendsNoMatches
+                      : messages.friendsNoEvents}
               </div>
-              {friends.category !== "all" && friends.summary.counts.all > 0 && (
+              {(friends.canLoadMore ||
+                (friends.category !== "all" && friends.summary.counts.all > 0)) && (
                 <div className="oac-state-actions">
-                  <button
-                    type="button"
-                    className="oac-btn"
-                    onClick={() => friends.setCategory("all")}
-                  >
-                    {messages.friendsShowAll}
-                  </button>
+                  {friends.canLoadMore && (
+                    <button
+                      type="button"
+                      className="oac-btn oac-btn-primary"
+                      onClick={() => void friends.searchOlder()}
+                    >
+                      {messages.friendsSearchOlder}
+                    </button>
+                  )}
+                  {friends.category !== "all" && friends.summary.counts.all > 0 && (
+                    <button
+                      type="button"
+                      className="oac-btn"
+                      onClick={() => friends.setCategory("all")}
+                    >
+                      {messages.friendsShowAll}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
